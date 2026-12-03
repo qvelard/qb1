@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      # The repository uses SHA-256 object IDs, which actions/checkout does not initialise.
+      - name: Checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - run: sudo apt-get update && sudo apt-get install -y libosmesa6
+      - uses: astral-sh/setup-uv@v3
+      - run: uv venv -p ${{ matrix.python-version }}
+      - run: uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: uv pip install -e ".[locomotion,vln,wm,dev]"
+      - run: uv run ruff check src tests isaaclab ros2
+      - run: uv run ruff format --check src tests isaaclab ros2
+      - run: uv run mypy
+      - run: uv run pytest -q
+        env:
+          MUJOCO_GL: osmesa

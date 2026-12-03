@@ -1,0 +1,34 @@
+# Point-foot variant, 12 actuated DoF.
+# Kinematics and masses are nominal values; identify them on hardware before sim-to-real work.
+name: point_foot
+base:
+  mass: 6.27
+  size: [0.36, 0.20, 0.11]          # collision box, full extents (m)
+  com: [0.005, 0.0, 0.006]
+legs:
+  hip_offset: [0.1745, 0.062]       # base origin -> abduction axis (x, y), mirrored per leg
+  thigh_offset_y: 0.0974            # abduction axis -> hip pitch axis, lateral
+  thigh_length: 0.200
+  calf_length: 0.2137
+  abad_mass: 0.454
+  thigh_mass: 1.505
+  calf_mass: 0.207
+  foot_mass: 0.063
+  foot_radius: 0.022
+  limits:                            # rad
+    abad: [-0.4887, 0.4887]
+    hip: [-1.1519, 2.967]
+    knee: [-2.723, -0.602]
+  effort_limit: 28.0                 # N*m, URDF nominal; peak may be higher
+  velocity_limit: 28.0               # rad/s
+  armature: 0.01
+  damping: 0.1
+  frictionloss: 0.2
+wheel: null
+default_joint_pos: {abad: 0.0, hip: 0.8, knee: -1.5}
+camera:
+  pos: [0.272, 0.0, 0.056]
+  pitch_deg: 0.0
+  width: 640
+  height: 480
+  fovy_deg: 58.0

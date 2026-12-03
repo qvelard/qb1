@@ -1,0 +1,141 @@
+"""UDP client for the onboard high-level controller."""
+
+from __future__ import annotations
+
+import copy
+import logging
+import socket
+import threading
+import time
+from dataclasses import dataclass
+
+from qb1.robots.quadruped import protocol
+from qb1.robots.quadruped.protocol import Command, RobotState
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class ClientConfig:
+    robot_ip: str = "192.168.234.1"
+    send_port: int = 8081
+    recv_port: int = 8080
+    bind_ip: str = "0.0.0.0"
+    role: str = "sdk"
+    # Speeds reached at full joystick deflection. Calibrate on hardware for each speed level.
+    max_forward_speed: float = 1.0  # m/s
+    max_lateral_speed: float = 0.5  # m/s
+    max_yaw_rate: float = 1.5  # rad/s
+
+
+class HighLevelClient:
+    """Sends heartbeats, commands and velocity set-points; keeps the latest robot state.
+
+    Velocity set-points are not latched by the robot: call :meth:`set_velocity` at 20-50 Hz.
+    """
+
+    def __init__(self, config: ClientConfig | None = None) -> None:
+        self.config = config or ClientConfig()
+        self._sock: socket.socket | None = None
+        self._state = RobotState()
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._threads: list[threading.Thread] = []
+        self._last_rx = 0.0
+
+    # -- lifecycle
+
+    def start(self) -> None:
+        if self._sock is not None:
+            return
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind((self.config.bind_ip, self.config.recv_port))
+        sock.settimeout(0.1)
+        self._sock = sock
+        self._stop.clear()
+        self._threads = [
+            threading.Thread(target=self._rx_loop, name="qb1-rx", daemon=True),
+            threading.Thread(target=self._heartbeat_loop, name="qb1-heartbeat", daemon=True),
+        ]
+        for t in self._threads:
+            t.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        for t in self._threads:
+            t.join(timeout=1.0)
+        self._threads = []
+        if self._sock is not None:
+            self._sock.close()
+            self._sock = None
+
+    def wait_for_connection(self, timeout: float = 5.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self.is_connected:
+                return True
+            time.sleep(0.02)
+        return False
+
+    @property
+    def is_connected(self) -> bool:
+        return self._sock is not None and time.monotonic() - self._last_rx < protocol.CONNECTION_TIMEOUT_S
+
+    # -- commands
+
+    def send_command(self, cmd: Command) -> None:
+        self._send(protocol.command(self.config.role, cmd))
+
+    def request_control(self) -> None:
+        self.send_command(Command.REQUEST_SDK_CONTROL)
+
+    def stand_up(self) -> None:
+        self.send_command(Command.STAND_UP)
+
+    def sit_down(self) -> None:
+        self.send_command(Command.SIT_DOWN)
+
+    def emergency_stop(self) -> None:
+        self.send_command(Command.EMERGENCY_STOP)
+
+    def set_velocity(self, vx: float, vy: float, wz: float) -> None:
+        """Body-frame velocity set-point (m/s, m/s, rad/s), clipped to the configured maxima."""
+        c = self.config
+        self._send(
+            protocol.remote(c.role, vx / c.max_forward_speed, wz / c.max_yaw_rate, vy / c.max_lateral_speed)
+        )
+
+    def state(self) -> RobotState:
+        with self._lock:
+            return copy.deepcopy(self._state)
+
+    # -- internals
+
+    def _send(self, payload: bytes) -> None:
+        if self._sock is None:
+            raise RuntimeError("client is not started")
+        self._sock.sendto(payload, (self.config.robot_ip, self.config.send_port))
+
+    def _heartbeat_loop(self) -> None:
+        beat = protocol.heartbeat(self.config.role)
+        while not self._stop.is_set():
+            try:
+                self._send(beat)
+            except OSError as exc:
+                logger.warning("heartbeat failed: %s", exc)
+            self._stop.wait(protocol.HEARTBEAT_PERIOD_S)
+
+    def _rx_loop(self) -> None:
+        assert self._sock is not None
+        while not self._stop.is_set():
+            try:
+                raw, _ = self._sock.recvfrom(65536)
+            except TimeoutError:
+                continue
+            except OSError:
+                break
+            with self._lock:
+                kind = protocol.decode(raw, self._state)
+            if kind is not None:
+                self._last_rx = time.monotonic()
