@@ -25,6 +25,8 @@ class LinkProfile:
     deadman_s: float  # longest acceptable gap without a fresh command or state message
     image_max_width: int  # frames wider than this are downscaled before use
     jpeg_quality: int  # for camera streams compressed on the robot side
+    stop_repeats: int  # zero commands sent per stop, spaced by stop_spacing_s, so one lost packet is harmless
+    stop_spacing_s: float
     # GO / NO-GO thresholds for the floor test
     rtt_p95_max_ms: float
     loss_max: float  # fraction of lost probes
@@ -39,6 +41,8 @@ PROFILES: dict[str, LinkProfile] = {
         deadman_s=0.2,
         image_max_width=640,
         jpeg_quality=95,
+        stop_repeats=2,
+        stop_spacing_s=0.002,
         rtt_p95_max_ms=10.0,
         loss_max=0.001,
         jitter_max_ms=5.0,
@@ -50,6 +54,8 @@ PROFILES: dict[str, LinkProfile] = {
         deadman_s=0.5,
         image_max_width=320,
         jpeg_quality=80,
+        stop_repeats=4,
+        stop_spacing_s=0.005,
         rtt_p95_max_ms=100.0,
         loss_max=0.02,
         jitter_max_ms=30.0,

@@ -62,10 +62,17 @@ def test_profiles_and_clip() -> None:
     eth, wifi = PROFILES["ethernet"], PROFILES["wifi"]
     assert eth.command_rate_hz > wifi.command_rate_hz and eth.deadman_s < wifi.deadman_s
     assert wifi.robot_ip is None
+    assert wifi.stop_repeats > eth.stop_repeats >= 1
     with pytest.raises(ValueError, match="robot_ip"):
         RealNavEnv(RealNavEnvConfig(link="wifi"))
     t = clip_twist(Twist(vx=2.0, vy=-1.0, wz=3.0, duration_s=-1.0), 0.3, 0.5)
     assert (t.vx, t.vy, t.wz, t.duration_s) == (0.3, -0.3, 0.5, 0.0)
+
+
+def _wait_for_zero(mock: MockRobot, timeout: float = 0.5) -> None:
+    end = time.monotonic() + timeout
+    while mock.cmd != (0.0, 0.0, 0.0) and time.monotonic() < end:
+        time.sleep(0.005)
 
 
 @contextlib.contextmanager
@@ -123,6 +130,7 @@ def test_real_nav_env_step(link: str, relay: dict | None) -> None:
         assert not done and not truncated
         assert info["twist"].vx == pytest.approx(0.3)
         assert 0.15 < obs.position[0] < 0.45, obs.position
+        _wait_for_zero(mock)  # the relay delays packets by up to 30 ms
         assert mock.cmd == (0.0, 0.0, 0.0), "the step must end with a zero command"
         assert obs.rgb.shape[1] <= env.profile.image_max_width
         assert obs.camera_pose[:3, 2] == pytest.approx([1.0, 0.0, 0.0], abs=1e-6)  # camera looks forward

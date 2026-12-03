@@ -143,9 +143,17 @@ class RealNavEnv(NavEnv):
         return self._origin.copy()
 
     def stop(self) -> None:
-        """Zero body twist. Safe to call at any time."""
-        if self.robot.is_connected:
+        """Zero body twist, repeated per the link profile so that one lost packet does not matter.
+
+        Safe to call at any time.
+        """
+        p = self.profile
+        for i in range(p.stop_repeats):
+            if not self.robot.is_connected:
+                return
             self.robot.send_action({"vx": 0.0, "vy": 0.0, "wz": 0.0})
+            if i + 1 < p.stop_repeats:
+                time.sleep(p.stop_spacing_s)
 
     def emergency_stop(self) -> None:
         self.robot.client.emergency_stop()
