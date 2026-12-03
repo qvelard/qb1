@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qb1-isaaclab"
+version = "0.1.0"
+description = "Isaac Lab velocity-tracking tasks for the qb1 quadruped variants."
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = ["qb1"]
+
+[tool.setuptools.packages.find]
+include = ["qb1_isaaclab*"]

@@ -31,6 +31,7 @@ dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "pre-commit>=3.7", "types-PyYAML"
 qb1-build-description = "qb1.scripts.build_description:main"
 qb1-train-locomotion = "qb1.scripts.train_locomotion:main"
 qb1-play-locomotion = "qb1.scripts.play_locomotion:main"
+qb1-locomotion-spec = "qb1.scripts.locomotion_spec:main"
 qb1-teleop = "qb1.scripts.teleop:main"
 qb1-vln = "qb1.scripts.run_vln:main"
 qb1-record = "qb1.scripts.record:main"
@@ -60,3 +61,6 @@ files = ["src/qb1"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["slow: long-running tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"isaaclab/**" = ["RUF012"]
