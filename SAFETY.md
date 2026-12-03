@@ -42,7 +42,7 @@ Move to the next stage only after the previous one behaves as expected. Stop at 
 - [ ] Speed limits (`ClientConfig.max_forward_speed`, `max_lateral_speed`, `max_yaw_rate`) set
       conservatively.
 - [ ] Battery charged and seated.
-- [ ] Network link checked (rate and latency) before walking, especially over Wi-Fi.
+- [ ] `qb1-hil-check` reports GO for the link in use (Ethernet or Wi-Fi) before walking.
 - [ ] After any change to joint-level code: the stand test again, before the floor.
 
 ## What `qb1` does and does not enforce

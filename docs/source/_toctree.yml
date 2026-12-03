@@ -11,6 +11,8 @@
 - sections:
     - local: robots
       title: Robots & control
+    - local: hil
+      title: Hardware-in-the-loop
   title: Robots & control
   isExpanded: false
 

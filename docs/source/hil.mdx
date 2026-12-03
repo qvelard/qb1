@@ -1,0 +1,91 @@
+# Hardware-in-the-loop (high level)
+
+The planners and agents run on a PC; the robot's own controller walks. The PC sends body twists
+`[vx, vy, wz]` to the robot's high-level interface (JSON over UDP) and reads odometry back, over **wired
+Ethernet or Wi-Fi**.
+
+```
+PC: world model / VLN / teleop ──twist @ 20–50 Hz──▶ robot: walking controller ──▶ joints (1 kHz)
+    RealNavEnv               ◀── odometry, IMU ────
+```
+
+Only the PC ↔ robot transport depends on the link. Joint control runs on the robot and never waits on the
+network. The robot does not latch set-points: if packets stop arriving, it stops on its own. Every
+`RealNavEnv.step` also ends with an explicit zero command.
+
+## Link profiles
+
+`--env.link=ethernet|wifi` (`qb1.robots.quadruped.link`) sets rates, timeouts, image size and the GO / NO-GO
+thresholds of `qb1-hil-check`. Every value can be overridden on the command line.
+
+| | Ethernet | Wi-Fi |
+|---|---|---|
+| Robot address | `192.168.234.1` | to be identified (robot as access point or as client): pass `--env.robot_ip` |
+| Twist stream | 50 Hz | 20 Hz |
+| Longest acceptable gap (deadman) | 0.2 s | 0.5 s |
+| Camera frames | up to 640 px wide | downscaled to 320 px wide |
+| GO: RTT p95 | ≤ 10 ms | ≤ 100 ms |
+| GO: loss | ≤ 0.1 % | ≤ 2 % |
+| GO: jitter | ≤ 5 ms | ≤ 30 ms |
+
+These are starting values, to be confirmed on the actual network.
+
+## 1. Check the link
+
+Robot powered, on a stand:
+
+```bash
+qb1-hil-check --link=ethernet --raw_log=logs/raw.jsonl
+qb1-hil-check --link=wifi --robot_ip=<address> --command_test=true    # moves the legs: stand only
+```
+
+It reports ICMP round trips (p50 / p95 / p99, loss, jitter), the rate and largest gap of every state message
+type, state fields never reported (a sign of wrong message keys in `protocol.py`; compare with the raw log),
+and the odometry response to 0.1 m/s for 1 s. It ends with **GO** or **NO-GO** for the floor test and a
+non-zero exit code on NO-GO.
+
+## 2. Run
+
+```bash
+# Teleoperated recording, pushed as a private dataset (real-robot data is never pushed public by this tool)
+qb1-hil --task=record --env.link=ethernet --output=data/real_nav.h5 --episodes=5 \
+        --env.camera.source=opencv --env.camera.url=<device index or stream URL> \
+        --repo_id=stalium/qb1_real_nav_teleop
+
+# World-model goal reaching: you place the robot at the goal, then back at the start
+qb1-hil --task=wm_goal --env.link=wifi --env.robot_ip=<address> \
+        --checkpoint=stalium/qb1_wm_conv64_mujoco_nav --env.camera.source=opencv --env.camera.url=<url>
+
+# Zero-shot object navigation (needs a depth camera)
+qb1-hil --task=vln --target=chair
+```
+
+Speed caps for HIL runs are lower than the robot's maxima: `--env.max_speed=0.3` (m/s) and
+`--env.max_yaw_rate=0.5` (rad/s) by default. Ctrl-C sends a zero command before exiting.
+
+## In Python
+
+```python
+from qb1.envs.nav_env import Twist
+from qb1.envs.real_nav_env import RealNavEnv, RealNavEnvConfig
+
+env = RealNavEnv(RealNavEnvConfig(link="wifi", robot_ip="<address>"))
+obs, _ = env.reset()                    # world frame fixed at the current pose
+obs, *_ = env.step(Twist(vx=0.2, duration_s=1.0))
+env.close()                             # zero command, then disconnect
+```
+
+`RealNavEnv` implements the same `NavEnv` contract as the MuJoCo environment, so agents run unchanged.
+
+## Testing without the robot
+
+`tests/test_hil.py` runs `RealNavEnv` against the mock robot (`qb1.robots.quadruped.mock_robot`), directly
+and through a lossy UDP relay (`tests/net_emulator.py`) that adds latency, jitter and packet loss. It checks
+that motion is delivered, that every step ends with a zero command, including when sending fails, and that
+images respect the profile.
+
+## Open points
+
+- The robot's Wi-Fi address and mode (access point or client).
+- The camera: device, stream URL, intrinsics and whether it provides depth.
+- The robot's own command timeout, to compare with the deadman values above.
