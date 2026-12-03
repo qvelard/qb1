@@ -36,6 +36,7 @@ class MujocoNavEnvConfig(NavEnvConfig):
     image_width: int | None = None  # defaults to the description's camera
     image_height: int | None = None
     physics_dt: float = 0.005
+    render_depth: bool = True
     render_semantic: bool = True
 
 
@@ -170,12 +171,15 @@ class MujocoNavEnv(NavEnv):
         r, d = self._renderer, self.data
         r.update_scene(d, camera=self.cam_id)
         rgb = r.render().copy()
-        r.enable_depth_rendering()
-        r.update_scene(d, camera=self.cam_id)
-        depth = r.render().astype(np.float32)
-        r.disable_depth_rendering()
         c = self.config
-        depth[(depth < c.min_depth_m) | (depth > c.max_depth_m)] = 0.0
+        if c.render_depth:
+            r.enable_depth_rendering()
+            r.update_scene(d, camera=self.cam_id)
+            depth = r.render().astype(np.float32)
+            r.disable_depth_rendering()
+            depth[(depth < c.min_depth_m) | (depth > c.max_depth_m)] = 0.0
+        else:
+            depth = np.zeros(rgb.shape[:2], dtype=np.float32)
         semantic = None
         if c.render_semantic:
             r.enable_segmentation_rendering()
