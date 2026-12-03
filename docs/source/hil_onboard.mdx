@@ -1,0 +1,126 @@
+# Hardware-in-the-loop (onboard locomotion)
+
+Our locomotion policy on the real joints. The joints are reachable only through POSIX shared memory on the
+robot's **onboard computer**, and the motor process drops the command when it is not refreshed for about
+10 ms. So the policy runs onboard; the PC only sends body twists and mode requests, over **wired Ethernet or
+Wi-Fi**, and reads telemetry back.
+
+```
+PC: qb1-teleop --target=onboard ──twist + mode, 20–50 Hz──▶ onboard: qb1-deploy-locomotion
+                                ◀── telemetry, 10 Hz ──────   control loop @ spec.control_dt (policy)
+                                                              joint writer @ 1 kHz ──▶ /dev/shm ──▶ motors
+```
+
+The 1 kHz writer and the policy never wait on the network: the link only carries the operator's intent.
+
+## Install on the onboard computer
+
+The runtime needs numpy, pyyaml, draccus and onnxruntime (the `deploy` extra); no torch, no simulator.
+
+```bash
+pip install -e ".[deploy]"
+scp outputs/locomotion/run/policy.onnx outputs/locomotion/run/policy.json <robot>:~/qb1/policies/
+```
+
+The vendor walking controller writes the same shared memory and **must be stopped first**. How to stop it
+is specific to the robot's software release and is not documented here yet.
+
+## Modes
+
+| Mode | Joints | Entered |
+|---|---|---|
+| `passive` | zero gains, motors free | at start; from `damping` on request |
+| `stand` | PD from the measured pose to the default pose over 2 s (`stand_kp=80`, `stand_kd=2`), then hold | `stand` or `policy` requested from `passive` |
+| `policy` | the policy tracks the twist, clipped to 0.3 m/s and 0.5 rad/s | `policy` requested once the stand pose is reached |
+| `damping` | zero stiffness, `damping_kd=2` | any fault, operator request, shutdown |
+
+`damping` is latched: the robot leaves it only on an explicit `passive` request. Asking for `passive` while
+standing goes through `damping`, so the robot sinks instead of dropping.
+
+## Faults and link loss
+
+These switch to `damping` in `stand` and `policy`:
+
+| Fault | Default threshold |
+|---|---|
+| Base tilt (from the IMU quaternion) | 40° |
+| Leg joint beyond its description limits | 0.1 rad margin |
+| IMU sample not updated | 50 ms |
+| Gap between two 1 kHz joint writes | 8 ms |
+| Non-finite policy output | — |
+
+**Link loss is not a fault.** When no fresh command has arrived for the link profile's deadman time
+(Ethernet 0.2 s, Wi-Fi 0.5 s), the policy keeps running with a zero twist: the robot stops in place and stays
+standing, and telemetry reports `deadman: true`. It walks again when commands come back. Dropping into
+damping on every Wi-Fi drop would make the robot sit down on each radio glitch.
+
+The command channel (`qb1.robots.quadruped.onboard`, JSON over UDP, port 43900) protects against a lossy
+link:
+
+- every command carries a session id and a sequence number; duplicates and out-of-order packets are dropped;
+- PC and robot clocks are not synchronised: the robot tracks the smallest `t_rx − t_pc` seen (clock offset
+  plus the best one-way latency) and drops commands arriving more than `server.max_age_s` (0.2 s) later than
+  that;
+- telemetry goes back to the sender's address, so the PC needs no fixed port.
+
+## Timing in Python
+
+The writer thread asks for `SCHED_FIFO` (priority 80) when the process is allowed to, and the runner lowers
+CPython's GIL switch interval from 5 ms to 0.5 ms (`gil_switch_interval_s`), otherwise the writer can wait
+a full 5 ms behind the control loop. onnxruntime runs with one thread so it does not compete with the
+writer. Telemetry reports the largest gap between writes (`writer_max_gap_ms`).
+
+## Bring-up
+
+Follow [SAFETY.md](https://github.com/qvelard/qb1/blob/main/SAFETY.md). Stop at the first anomaly.
+
+1. **Rehearse on a PC.** The same code runs against a shared-memory simulator (MuJoCo, `qb1.sim.shm_sim`):
+
+   ```bash
+   qb1-deploy-locomotion --policy=<dir>/policy.onnx --sim=true
+   qb1-teleop --target=onboard --onboard.robot_ip=127.0.0.1
+   ```
+
+2. **Dry run on a stand.** Robot suspended, feet off the ground. Nothing is written to the joints:
+
+   ```bash
+   qb1-deploy-locomotion --policy=<dir>/policy.onnx --dry_run=true
+   ```
+
+   Telemetry carries `q` (measured) and `q_target`. Move each joint by hand and check that `q` follows with
+   the right index and sign. Write any sign flip or zero offset in a calibration file and pass
+   `--calibration=calibration.yaml`:
+
+   ```yaml
+   # canonical order: FL, FR, RL, RR x (abad, hip, knee), then wheels; q_motor = sign * q_model + offset
+   sign:   [1, 1, 1,  1, 1, 1,  1, 1, 1,  1, 1, 1]
+   offset: [0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0]
+   ```
+
+3. **`stand` on a gantry**, then **`policy` with a zero twist** on the gantry.
+4. **Floor, low speed**, Ethernet first, then Wi-Fi with a deliberate radio cut: expect `deadman: true` and
+   the robot standing still.
+
+## Keys (`qb1-teleop --target=onboard`)
+
+`w`/`s` forward and back, `a`/`d` strafe, `q`/`e` turn, space zero twist, `u` stand, `p` policy, `x` damping,
+`o` passive (from damping). Quitting leaves the robot standing: the deadman zeroes the twist.
+
+## Testing without the robot
+
+`tests/test_deploy.py` covers:
+- the joint layout and calibration;
+- the command filter (order, age, session);
+- the channel through the lossy relay (latency, jitter, loss);
+- the state machine with a fake joint interface (speed caps, every fault latching `damping`, deadman
+  keeping `policy` with a zero twist);
+- the full chain: UDP client, server, runner, shared memory, MuJoCo. It stands up from lying, holds 5 s
+  without letting the motor watchdog fire, then detects a frozen IMU.
+
+## Open points
+
+- How to stop and restart the vendor controller.
+- The onboard computer's CPU architecture, OS and Python version (onnxruntime wheels exist for x86-64 and
+  aarch64).
+- Joint signs and zero offsets (step 2).
+- Whether the motor process accepts the wheel command in the foot slot as velocity control (kp = 0).

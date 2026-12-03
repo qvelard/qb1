@@ -77,6 +77,9 @@ env.close()                             # zero command, then disconnect
 
 `RealNavEnv` implements the same `NavEnv` contract as the MuJoCo environment, so agents run unchanged.
 
+To run our own locomotion policy on the joints instead of the robot's controller, see
+[Hardware-in-the-loop (onboard locomotion)](hil_onboard).
+
 ## Testing without the robot
 
 `tests/test_hil.py` runs `RealNavEnv` against the mock robot (`qb1.robots.quadruped.mock_robot`), directly
