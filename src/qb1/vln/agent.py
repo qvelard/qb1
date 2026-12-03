@@ -173,4 +173,6 @@ class GraphNavAgent:
 
     def _reached(self, robot_cell: np.ndarray) -> bool:
         goal = self.state.long_term_goal
-        return goal is not None and np.linalg.norm(goal - robot_cell) * self.config.map.resolution_m < 0.5
+        if goal is None:
+            return False
+        return bool(np.linalg.norm(goal - robot_cell) * self.config.map.resolution_m < 0.5)

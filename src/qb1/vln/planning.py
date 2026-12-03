@@ -17,7 +17,7 @@ def geodesic_distance(traversible: np.ndarray, goal_cells: np.ndarray) -> np.nda
     phi[goal_cells[:, 0], goal_cells[:, 1]] = -1.0
     mask = ~traversible
     mask[goal_cells[:, 0], goal_cells[:, 1]] = False
-    masked = np.ma.MaskedArray(phi, mask=mask)
+    masked: np.ma.MaskedArray = np.ma.MaskedArray(phi, mask=mask)
     try:
         dist = skfmm.distance(masked, dx=1.0)
     except ValueError:  # goal not connected to any traversible cell

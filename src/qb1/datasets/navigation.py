@@ -40,8 +40,8 @@ class ExplorationPolicy:
         self.reset()
 
     def reset(self) -> None:
-        self._command = np.zeros(3)
-        self._target = np.zeros(3)
+        self._command: np.ndarray = np.zeros(3)
+        self._target: np.ndarray = np.zeros(3)
         self._step = 0
         self._recovery = 0
         self._recovery_wz = 0.0
@@ -72,7 +72,7 @@ def to_twist(action: np.ndarray, duration_s: float) -> Twist:
 
 
 def base_state(obs: NavObservation, previous: NavObservation | None, dt: float) -> np.ndarray:
-    vel = np.zeros(3)
+    vel: np.ndarray = np.zeros(3)
     if previous is not None and dt > 0:
         d = obs.position[:2] - previous.position[:2]
         c, s = math.cos(previous.yaw), math.sin(previous.yaw)
