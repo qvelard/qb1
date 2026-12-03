@@ -1,7 +1,9 @@
 """Record navigation episodes (pixels, twist actions, base state) in procedural MuJoCo scenes.
 
-Example:
+Examples:
     qb1-record --output=data/nav.h5 --num_scenes=20 --episodes_per_scene=10 --steps_per_episode=200
+    # Also publish as a private LeRobotDataset (needs `hf auth login` and the `hub` extra):
+    qb1-record --output=data/nav.h5 --push_to_hub=true --repo_id=stalium/qb1_mujoco_nav_random
 """
 
 from dataclasses import asdict, dataclass, field
@@ -37,6 +39,10 @@ class RecordConfig:
     steps_per_episode: int = 200
     control_dt: float = 0.1
     seed: int = 0
+    # Hugging Face Hub
+    push_to_hub: bool = False
+    repo_id: str | None = None  # e.g. stalium/qb1_mujoco_nav_random
+    private: bool = True  # simulation data may be made public later; real-robot data stays private
 
 
 @draccus.wrap()
@@ -58,6 +64,13 @@ def main(cfg: RecordConfig) -> None:
             env.close()
             print(f"scene {scene + 1}/{cfg.num_scenes}: {cfg.episodes_per_scene} episodes")
     print(f"wrote {cfg.output}")
+    if cfg.push_to_hub:
+        if not cfg.repo_id:
+            raise ValueError("--push_to_hub=true needs --repo_id=<org>/<name>")
+        from qb1.hub.datasets import push_dataset
+
+        push_dataset(cfg.output, cfg.repo_id, private=cfg.private)
+        print(f"pushed https://huggingface.co/datasets/{cfg.repo_id} (private={cfg.private})")
 
 
 if __name__ == "__main__":

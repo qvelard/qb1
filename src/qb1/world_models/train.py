@@ -26,7 +26,9 @@ class OptimConfig:
 
 @dataclass
 class TrainWorldModelConfig:
+    # Local HDF5 file, or a Hugging Face dataset repo id (LeRobotDataset), converted once and cached.
     dataset: Path = Path("data/nav.h5")
+    dataset_revision: str | None = None
     output_dir: Path = Path("outputs/world_model")
     model: WorldModelConfig = field(default_factory=WorldModelConfig)
     optim: OptimConfig = field(default_factory=OptimConfig)
@@ -51,11 +53,24 @@ def _lr_lambda(total: int, warmup: int) -> Callable[[int], float]:
     return f
 
 
+def _resolve_dataset(spec: Path, revision: str | None) -> Path:
+    from qb1.hub import is_repo_id
+
+    if not is_repo_id(spec):
+        return spec
+    from qb1.hub.datasets import resolve_dataset
+
+    return resolve_dataset(str(spec), revision=revision)
+
+
 def train(cfg: TrainWorldModelConfig) -> Path:
     torch.manual_seed(cfg.seed)
     m = cfg.model
     dataset = TrajectoryWindows(
-        cfg.dataset, num_frames=m.num_frames, frameskip=m.frameskip, image_size=m.image_size
+        _resolve_dataset(cfg.dataset, cfg.dataset_revision),
+        num_frames=m.num_frames,
+        frameskip=m.frameskip,
+        image_size=m.image_size,
     )
     m.action_dim = dataset.action_dim
     m.state_dim = dataset.state_dim

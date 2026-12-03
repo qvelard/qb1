@@ -1,7 +1,7 @@
 .PHONY: install lint format test
 
 install:
-	uv pip install -e ".[locomotion,vln,wm,dev]"
+	uv pip install -e ".[locomotion,vln,wm,hub,dev]"
 
 lint:
 	ruff check src tests isaaclab ros2

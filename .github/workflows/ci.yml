@@ -22,14 +22,18 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --depth=1 origin "${{ github.sha }}"
           git checkout --detach FETCH_HEAD
-      - run: sudo apt-get update && sudo apt-get install -y libosmesa6
+      - run: sudo apt-get update && sudo apt-get install -y libosmesa6 ffmpeg
       - uses: astral-sh/setup-uv@v3
       - run: uv venv -p ${{ matrix.python-version }}
-      - run: uv pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: uv pip install -e ".[locomotion,vln,wm,dev]"
+      # One resolution for torch, torchvision and lerobot, CPU wheels preferred: installing torch first and
+      # the extras afterwards mixes a CPU torch with a PyPI torchvision built for another torch.
+      - run: >-
+          uv pip install -e ".[locomotion,vln,wm,hub,dev]"
+          --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
       - run: uv run ruff check src tests isaaclab ros2
       - run: uv run ruff format --check src tests isaaclab ros2
       - run: uv run mypy
       - run: uv run pytest -q
         env:
           MUJOCO_GL: osmesa
+          HF_HUB_OFFLINE: "1"

@@ -17,7 +17,21 @@ observing frame `t`.
 State velocities are measured in the body frame over the previous step (zero at `t = 0`). The control
 period is 0.1 s by default (10 Hz).
 
-## Storage
+## On the Hub: `LeRobotDataset`
+
+Published datasets use the LeRobot v3.0 format: Parquet tables for vectors, MP4 video for images,
+`meta/info.json` for features and frame rate.
+
+| HDF5 column | LeRobotDataset feature | Notes |
+|---|---|---|
+| `pixels` | `observation.images.front` | video (lossy), `names = [height, width, channels]` |
+| `state` | `observation.state` | `names` = the seven state names above |
+| `action` | `action` | `names = [vx, vy, wz]` |
+
+`fps = 1 / control_dt` and `robot_type = qb1_<variant>` (`qb1_point_foot` or `qb1_wheel_leg`). Every frame
+carries a `task` string describing how the data was collected.
+
+## Local storage (HDF5)
 
 `qb1.datasets.hdf5` writes one HDF5 dataset per column, concatenated over episodes, plus `ep_len` (int32)
 and `ep_offset` (int64). Image columns are compressed with LZF. Metadata (scene, variant, control period)
