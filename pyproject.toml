@@ -23,7 +23,8 @@ dependencies = [
 [project.optional-dependencies]
 mujoco = ["mujoco>=3.2"]
 locomotion = ["qb1[mujoco]", "torch>=2.4", "tensordict>=0.10", "rsl-rl-lib>=5.0", "onnx>=1.16", "onnxruntime>=1.18"]
-vln = ["torch>=2.4", "scikit-fmm>=2023.4", "scikit-image>=0.22", "opencv-python-headless>=4.9", "openai>=1.40", "networkx>=3.2"]
+vln = ["qb1[mujoco]", "scipy>=1.11", "scikit-fmm>=2023.4", "openai>=1.40", "pillow>=10.0"]
+detection = ["torch>=2.4", "transformers>=4.45"]
 wm = ["torch>=2.4", "einops>=0.8", "h5py>=3.10"]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "pre-commit>=3.7", "types-PyYAML"]
 

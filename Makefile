@@ -1,7 +1,7 @@
 .PHONY: install lint format test
 
 install:
-	uv pip install -e ".[locomotion,wm,dev]"
+	uv pip install -e ".[locomotion,vln,wm,dev]"
 
 lint:
 	ruff check src tests
