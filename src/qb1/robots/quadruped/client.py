@@ -7,7 +7,10 @@ import logging
 import socket
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
+from typing import IO
 
 from qb1.robots.quadruped import protocol
 from qb1.robots.quadruped.protocol import Command, RobotState
@@ -26,6 +29,9 @@ class ClientConfig:
     max_forward_speed: float = 1.0  # m/s
     max_lateral_speed: float = 0.5  # m/s
     max_yaw_rate: float = 1.5  # rad/s
+    # Append every received payload to this file (one JSON object per line, prefixed by the receive time),
+    # to check the message keys against protocol.decode on hardware.
+    raw_log: Path | None = None
 
 
 class HighLevelClient:
@@ -42,6 +48,8 @@ class HighLevelClient:
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
         self._last_rx = 0.0
+        self._listeners: list[Callable[[str | None, bytes, float], None]] = []
+        self._raw_log: IO[str] | None = None
 
     # -- lifecycle
 
@@ -53,6 +61,9 @@ class HighLevelClient:
         sock.bind((self.config.bind_ip, self.config.recv_port))
         sock.settimeout(0.1)
         self._sock = sock
+        if self.config.raw_log is not None:
+            Path(self.config.raw_log).parent.mkdir(parents=True, exist_ok=True)
+            self._raw_log = open(self.config.raw_log, "a")  # noqa: SIM115 - closed in stop()
         self._stop.clear()
         self._threads = [
             threading.Thread(target=self._rx_loop, name="qb1-rx", daemon=True),
@@ -69,6 +80,16 @@ class HighLevelClient:
         if self._sock is not None:
             self._sock.close()
             self._sock = None
+        if self._raw_log is not None:
+            self._raw_log.close()
+            self._raw_log = None
+
+    def add_listener(self, fn: Callable[[str | None, bytes, float], None]) -> None:
+        """Call ``fn(kind, payload, monotonic_time)`` for every received datagram.
+
+        ``kind`` is the decoded message type, or None if the payload could not be parsed.
+        """
+        self._listeners.append(fn)
 
     def wait_for_connection(self, timeout: float = 5.0) -> bool:
         deadline = time.monotonic() + timeout
@@ -135,7 +156,12 @@ class HighLevelClient:
                 continue
             except OSError:
                 break
+            now = time.monotonic()
             with self._lock:
                 kind = protocol.decode(raw, self._state)
             if kind is not None:
-                self._last_rx = time.monotonic()
+                self._last_rx = now
+            if self._raw_log is not None:
+                self._raw_log.write(f"{time.time():.6f} {raw.decode(errors='replace').strip()}\n")
+            for fn in self._listeners:
+                fn(kind, raw, now)

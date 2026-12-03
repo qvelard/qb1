@@ -175,6 +175,24 @@ Training checkpoints are plain `state_dict`s with their config and normalisation
 > robot (joint order and signs, message keys, masses, torque limits, camera calibration) before trusting
 > simulation results.
 
+## Hardware-in-the-loop
+
+Run the planners and agents on a PC while the robot walks, over **wired Ethernet or Wi-Fi**. The PC streams
+body twists and reads odometry back; joint control stays on the robot.
+
+```bash
+qb1-hil-check --link=wifi --robot_ip=<address>          # RTT, loss, jitter, message rates -> GO / NO-GO
+qb1-hil --task=record --env.link=ethernet --repo_id=${HF_ORG}/qb1_real_nav_teleop   # teleop, pushed private
+qb1-hil --task=wm_goal --env.link=wifi --env.robot_ip=<address> --checkpoint=stalium/qb1_wm_conv64_mujoco_nav
+```
+
+| Link | Twist rate | Deadman | Images |
+|---|---|---|---|
+| Ethernet | 50 Hz | 0.2 s | up to 640 px |
+| Wi-Fi | 20 Hz | 0.5 s | 320 px |
+
+See [docs/source/hil.mdx](docs/source/hil.mdx).
+
 ## Teleoperation
 
 ```bash
@@ -199,7 +217,8 @@ zero command on disconnect. **None of this replaces the operator.** Read [SAFETY
 - [x] Datasets on the Hugging Face Hub as `LeRobotDataset`
 - [x] Models on the Hub (world models, locomotion policies) and a `qb1` Collection
 - [ ] A converged locomotion policy published on the Hub
-- [ ] Hardware-in-the-loop over Ethernet or Wi-Fi: high-level twist from a PC, onboard locomotion policy
+- [x] Hardware-in-the-loop over Ethernet or Wi-Fi, high level: twist from a PC (`qb1-hil`, `qb1-hil-check`)
+- [ ] Hardware-in-the-loop, low level: our locomotion policy onboard, supervised from the PC
 - [ ] System identification and sim-to-real transfer
 
 ## Resources
@@ -208,6 +227,7 @@ zero command on disconnect. **None of this replaces the operator.** Read [SAFETY
 - **[Isaac Lab](https://github.com/isaac-sim/IsaacLab)** and **[MuJoCo](https://github.com/google-deepmind/mujoco):** simulators.
 - **[Dataset schema](docs/source/dataset_schema.mdx):** the public observation and action contract.
 - **[Hugging Face Hub](docs/source/huggingface.mdx):** data policy, authentication, naming, conversion.
+- **[Hardware-in-the-loop](docs/source/hil.mdx):** link profiles, link check, real-robot runs.
 - **[Hardware checklist](docs/source/hardware.mdx):** what to measure on the robot.
 - **[ROS 2 bridge](ros2/qb1_bridge/README.md):** Nav2 integration.
 
