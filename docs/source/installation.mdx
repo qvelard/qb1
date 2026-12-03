@@ -1,0 +1,36 @@
+# Installation
+
+`qb1` requires Python ≥ 3.10. Isaac Lab runs on Python 3.11, so keep the core installable there.
+
+```bash
+git clone https://github.com/qvelard/qb1.git
+cd qb1
+uv venv -p 3.12 && source .venv/bin/activate
+uv pip install -e ".[locomotion,vln,wm,dev]"
+```
+
+| Extra | Contents |
+|---|---|
+| `mujoco` | MuJoCo simulation and rendering |
+| `locomotion` | MuJoCo, PyTorch, rsl_rl, ONNX export and runtime |
+| `vln` | mapping, fast marching, OpenAI-compatible LLM client |
+| `detection` | Grounding DINO and SAM through `transformers` |
+| `wm` | world models: PyTorch, einops, h5py, `transformers` (ViT) |
+| `dev` | ruff, mypy, pytest, pre-commit |
+
+## Headless rendering
+
+Use EGL on a GPU machine or OSMesa on CPU:
+
+```bash
+sudo apt install libosmesa6
+export MUJOCO_GL=osmesa      # or egl
+```
+
+## Isaac Lab
+
+Install Isaac Lab (3.x, Isaac Sim 5.x), then the extension: see `isaaclab/README.md`.
+
+## ROS 2
+
+The Nav2 bridge is a separate ROS 2 (Jazzy) package: see `ros2/qb1_bridge/README.md`.

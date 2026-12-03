@@ -1,0 +1,25 @@
+# World models
+
+LeWorldModel (Maes et al., 2026) is a joint-embedding predictive architecture (JEPA) trained end to end
+from pixels:
+
+- an encoder (ViT or a small CNN) maps each frame to an embedding;
+- a causal transformer predictor, conditioned on actions through AdaLN-zero, predicts the next embeddings;
+- the loss is the next-embedding prediction error plus SIGReg, which keeps the embeddings close to an
+  isotropic Gaussian and prevents collapse.
+
+`qb1` adds optional state-probe and inverse-dynamics losses. Actions are grouped by `frameskip`: one model
+step covers `frameskip` environment steps.
+
+## Planning
+
+Given a goal image, the planner searches action sequences whose predicted final embedding is closest to
+the goal embedding, with the cross-entropy method (CEM) or gradient descent, in a receding-horizon loop.
+
+```bash
+qb1-record --output=data/nav.h5 --num_scenes=20 --episodes_per_scene=10
+qb1-train-wm --dataset=data/nav.h5 --output_dir=outputs/wm
+qb1-plan-wm --checkpoint=outputs/wm/last.pt --planner.solver=cem
+```
+
+`qb1-plan-wm` reports the success rate and final distance, next to a random-policy baseline.

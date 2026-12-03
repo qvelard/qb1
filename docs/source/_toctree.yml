@@ -1,0 +1,43 @@
+- sections:
+    - local: index
+      title: qb1
+    - local: installation
+      title: Installation
+    - local: quickstart
+      title: Quickstart
+  title: Get started
+  isExpanded: true
+
+- sections:
+    - local: robots
+      title: Robots & control
+  title: Robots & control
+  isExpanded: false
+
+- sections:
+    - local: dataset_schema
+      title: Dataset schema
+  title: Datasets
+  isExpanded: false
+
+- sections:
+    - local: locomotion
+      title: Locomotion
+    - local: world_models
+      title: World models
+    - local: vln
+      title: Visual-language navigation
+  title: Learning
+  isExpanded: false
+
+- sections:
+    - local: hardware
+      title: Hardware checklist
+  title: Hardware
+  isExpanded: false
+
+- sections:
+    - local: third_party
+      title: Third-party attributions
+  title: About
+  isExpanded: false

@@ -1,0 +1,36 @@
+# Robots & control
+
+## The `Robot` interface
+
+`qb1.robots.Robot` follows LeRobot's robot contract: `connect()`, `get_observation()`,
+`send_action(action)`, `disconnect()`, plus `observation_features` and `action_features`.
+
+`qb1.robots.quadruped.Quadruped` exposes the real robot through its high-level interface:
+
+| | Keys |
+|---|---|
+| Observation | `base.quat_wxyz` (4), `base.ang_vel` (3), `base.lin_vel` (3), `base.position` (3), `joints.pos` (16), `joints.vel` (16) |
+| Action | `vx`, `vy` (m/s), `wz` (rad/s), clipped to `ClientConfig` speed limits |
+
+`MockRobot` implements the same interface without hardware, for tests.
+
+## Interfaces to the hardware
+
+| Layer | Transport | Runs on | Module |
+|---|---|---|---|
+| High level | body twist and modes, JSON over UDP | any machine on the robot's network | `qb1.robots.quadruped.client` |
+| Low level | joint PD targets, POSIX shared memory, 1 kHz | the robot's onboard computer only | `qb1.robots.quadruped.lowlevel` |
+
+The low-level motor process zeroes the command when about ten 1 kHz cycles are missed, so a joint-level
+policy must run on the onboard computer.
+
+## Simulation
+
+`qb1.envs.NavEnv` is the navigation contract shared by the navigation and world-model stacks:
+`reset()` and `step(Twist)` return RGB, depth, pose and collision information. The MuJoCo implementation
+moves the base kinematically, or through a locomotion policy with `--env.mode=policy`.
+
+## ROS 2
+
+`ros2/qb1_bridge` maps `cmd_vel`, `odom`, `imu` and TF to the high-level client, with a Nav2 configuration
+for an omnidirectional base.

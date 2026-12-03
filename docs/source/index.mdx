@@ -1,0 +1,28 @@
+# qb1
+
+`qb1` is research code for a small quadruped in two variants: **point-foot** (12 actuated joints) and
+**wheel-leg** (16, one wheel per leg). It covers the robot model, the robot interfaces, locomotion
+learning, zero-shot visual-language navigation and latent world models, on open-source simulators
+(MuJoCo, Isaac Lab).
+
+The package follows the design of [LeRobot](https://github.com/huggingface/lerobot): one installable
+package under `src/`, abstract robot interfaces with dataclass configs, and command-line entry points
+configured with [draccus](https://github.com/dlwh/draccus).
+
+```
+src/qb1/
+├── description/     parametric robot model (YAML) -> MJCF and URDF
+├── robots/          Robot ABC; quadruped UDP client, shared-memory joint interface, mock robot
+├── sim/             MuJoCo model helpers, procedural indoor scenes
+├── locomotion/      velocity-tracking task (MuJoCo, rsl_rl VecEnv), PPO training, ONNX policy runner
+├── envs/            navigation environment contract and its MuJoCo implementation
+├── vln/             graph-guided zero-shot object/instruction navigation
+├── world_models/    JEPA world model, CEM / gradient planners, goal-reaching evaluation
+├── datasets/        episode recording and HDF5 storage
+└── scripts/         command-line entry points
+isaaclab/            Isaac Lab extension: velocity-tracking tasks for both variants
+ros2/qb1_bridge/     ROS 2 bridge (cmd_vel, odom, imu, TF) and Nav2 configuration
+```
+
+Start with [Installation](installation) and the [Quickstart](quickstart). Read
+[SAFETY.md](https://github.com/qvelard/qb1/blob/main/SAFETY.md) before running anything on hardware.

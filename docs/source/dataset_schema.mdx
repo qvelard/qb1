@@ -1,0 +1,31 @@
+# Dataset schema
+
+The order of the state and action vectors is a **public contract**. Code that reads `qb1` datasets may
+rely on it; changing it is a breaking change.
+
+## Navigation episodes
+
+Recorded by `qb1-record` (`qb1.datasets.navigation`). At step `t`, the action is the one executed after
+observing frame `t`.
+
+| Column | Shape | dtype | Content |
+|---|---|---|---|
+| `pixels` | (H, W, 3) | uint8 | front camera image |
+| `action` | (3,) | float32 | commanded body twist `[vx, vy, wz]`, m/s and rad/s |
+| `state` | (7,) | float32 | `[x, y, cos(yaw), sin(yaw), vx, vy, wz]` |
+
+State velocities are measured in the body frame over the previous step (zero at `t = 0`). The control
+period is 0.1 s by default (10 Hz).
+
+## Storage
+
+`qb1.datasets.hdf5` writes one HDF5 dataset per column, concatenated over episodes, plus `ep_len` (int32)
+and `ep_offset` (int64). Image columns are compressed with LZF. Metadata (scene, variant, control period)
+is stored as file attributes.
+
+```python
+from qb1.datasets.hdf5 import EpisodeReader
+
+reader = EpisodeReader("data/nav.h5")
+episode = reader.episode(0)          # {"pixels": ..., "action": ..., "state": ...}
+```
