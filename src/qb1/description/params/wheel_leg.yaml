@@ -1,0 +1,40 @@
+# Wheel-leg variant, 16 actuated DoF (12 leg joints + 4 continuous wheels).
+# Kinematics and masses are nominal values; identify them on hardware before sim-to-real work.
+name: wheel_leg
+base:
+  mass: 6.72
+  size: [0.36, 0.20, 0.11]
+  com: [0.005, -0.001, 0.005]
+legs:
+  hip_offset: [0.1745, 0.062]
+  thigh_offset_y: 0.0974
+  thigh_length: 0.200
+  calf_length: 0.2137
+  abad_mass: 0.454
+  thigh_mass: 1.340
+  calf_mass: 0.765
+  foot_mass: 0.0
+  foot_radius: 0.0
+  limits:
+    abad: [-0.4887, 0.4887]
+    hip: [-1.152, 2.967]
+    knee: [-2.723, -0.602]
+  effort_limit: 28.0
+  velocity_limit: 28.0
+  armature: 0.01
+  damping: 0.1
+  frictionloss: 0.2
+wheel:
+  radius: 0.09                       # m, to be measured
+  width: 0.04
+  mass: 0.901
+  lateral_offset: 0.045              # calf axis -> wheel centre, outward
+  effort_limit: 10.5
+  velocity_limit: 40.0
+default_joint_pos: {abad: 0.0, hip: 0.8, knee: -1.5}
+camera:
+  pos: [0.272, 0.0, 0.056]
+  pitch_deg: 0.0
+  width: 640
+  height: 480
+  fovy_deg: 58.0

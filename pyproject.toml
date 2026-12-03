@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qb1"
+version = "0.1.0"
+description = "Research stack for a 12/16-DoF quadruped: locomotion learning, vision-language navigation and latent world models."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.26",
+    "pyyaml>=6.0",
+    "draccus>=0.11,<0.12",
+]
+
+[project.optional-dependencies]
+mujoco = ["mujoco>=3.2"]
+locomotion = ["qb1[mujoco]", "torch>=2.4", "tensordict>=0.10", "rsl-rl-lib>=5.0", "onnx>=1.16", "onnxruntime>=1.18"]
+vln = ["torch>=2.4", "scikit-fmm>=2023.4", "scikit-image>=0.22", "opencv-python-headless>=4.9", "openai>=1.40", "networkx>=3.2"]
+wm = ["torch>=2.4", "einops>=0.8", "h5py>=3.10"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "pre-commit>=3.7", "types-PyYAML"]
+
+[project.scripts]
+qb1-build-description = "qb1.scripts.build_description:main"
+qb1-train-locomotion = "qb1.scripts.train_locomotion:main"
+qb1-play-locomotion = "qb1.scripts.play_locomotion:main"
+qb1-teleop = "qb1.scripts.teleop:main"
+qb1-vln = "qb1.scripts.run_vln:main"
+qb1-record = "qb1.scripts.record:main"
+qb1-train-wm = "qb1.scripts.train_world_model:main"
+qb1-plan-wm = "qb1.scripts.plan_world_model:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"qb1.description" = ["params/*.yaml"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
+ignore = ["N803", "N806", "RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = true
+files = ["src/qb1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: long-running tests"]
