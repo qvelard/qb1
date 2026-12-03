@@ -1,0 +1,18 @@
+# Visual-language navigation
+
+A zero-shot agent after UniGoal (Yin et al., CVPR 2025):
+
+1. occupancy mapping from depth;
+2. an incremental 3D scene graph from detections;
+3. a goal graph built from a category, an instruction or an image;
+4. graph alignment to choose between exploration, anchor-guided search and approach;
+5. fast-marching planning to the chosen waypoint.
+
+```bash
+qb1-vln --num_scenes=5 --llm=none                           # oracle detector, no language model
+qb1-vln --detector=grounded_sam --llm=openai \
+        --llm_config.base_url=http://localhost:11434/v1 --llm_config.model=qwen2.5vl:7b
+```
+
+The language-model client speaks the OpenAI chat API, so Ollama, vLLM and hosted endpoints work
+interchangeably. Metrics: success rate, SPL and distance to goal.

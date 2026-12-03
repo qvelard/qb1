@@ -1,0 +1,32 @@
+# Locomotion
+
+Velocity tracking with PPO, after the Isaac Lab velocity task. The same observation, action and reward
+definitions are implemented in MuJoCo (`qb1.locomotion`, CPU) and in Isaac Lab (`isaaclab/`, GPU).
+
+## Policy contract
+
+`qb1.locomotion.spec.LocomotionSpec` is saved as `policy.json` next to every exported `policy.onnx`.
+Observation, in order:
+
+| Term | Size |
+|---|---|
+| base angular velocity | 3 |
+| projected gravity | 3 |
+| velocity command `vx, vy, wz` | 3 |
+| leg joint positions minus default | 12 |
+| joint velocities | n |
+| previous action | n |
+
+`n` is 12 for the point-foot variant and 16 for the wheel-leg variant. Leg actions are position offsets
+from the default pose (`action_scale`), tracked by a joint PD controller; wheel actions are velocity
+targets. The base linear velocity is not measured on hardware, so only the critic sees it.
+
+## Training
+
+```bash
+qb1-train-locomotion --env.variant=point_foot --env.num_envs=64 --ppo.max_iterations=1500
+qb1-play-locomotion --policy=outputs/locomotion/point_foot/policy.onnx --command='[0.5,0,0]'
+```
+
+Domain randomisation: friction, added base mass, pushes and observation noise
+(`LocomotionEnvConfig`).

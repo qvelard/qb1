@@ -1,0 +1,48 @@
+# Quickstart
+
+All commands run on a laptop CPU with the small settings below. Every entry point takes
+`--help` and draccus flags (`--section.field=value`).
+
+## 1. Robot model
+
+```bash
+qb1-build-description --variant=wheel_leg --output_dir=out/description   # .xml (MJCF) and .urdf
+```
+
+## 2. Locomotion
+
+```bash
+qb1-train-locomotion --env.variant=point_foot --env.num_envs=64 --ppo.max_iterations=1500
+qb1-play-locomotion --policy=outputs/locomotion/point_foot/policy.onnx --viewer=true
+```
+
+For training at scale on GPU, use the Isaac Lab tasks (`isaaclab/README.md`). Both backends export the
+same `policy.onnx` + `policy.json`.
+
+## 3. World model
+
+```bash
+qb1-record --output=data/nav.h5 --num_scenes=20 --episodes_per_scene=10
+qb1-train-wm --dataset=data/nav.h5 --output_dir=outputs/wm
+qb1-plan-wm --checkpoint=outputs/wm/last.pt --planner.solver=cem
+```
+
+On CPU, use the convolutional encoder at low resolution, for example
+`--model.encoder=conv --model.image_size=64`, and record at the same resolution.
+
+## 4. Visual-language navigation
+
+```bash
+qb1-vln --num_scenes=5 --llm=none
+qb1-vln --detector=grounded_sam --llm=openai \
+        --llm_config.base_url=http://localhost:11434/v1 --llm_config.model=qwen2.5vl:7b
+```
+
+## 5. Real robot
+
+```bash
+qb1-teleop --client.robot_ip=192.168.234.1
+```
+
+Read [SAFETY.md](https://github.com/qvelard/qb1/blob/main/SAFETY.md) and the
+[hardware checklist](hardware) first.

@@ -1,122 +1,199 @@
+<p align="center">
+  <img src="media/readme/banner.png" alt="Stalium AI" width="100%" />
+</p>
+
 # qb1
 
-Research code for a small quadruped in two variants, **point-foot** (12 actuated joints) and
-**wheel-leg** (16: one wheel per leg). It covers the robot model, the robot interface, locomotion
-learning, zero-shot visual-language navigation and latent world models. All of it runs on open-source
-simulators (MuJoCo, Isaac Lab).
+[![CI](https://github.com/qvelard/qb1/actions/workflows/ci.yml/badge.svg)](https://github.com/qvelard/qb1/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-%E2%89%A53.10-blue.svg)](pyproject.toml)
+[![Status](https://img.shields.io/badge/status-pre--alpha-orange.svg)](pyproject.toml)
+[![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hub-stalium-yellow.svg)](https://huggingface.co/stalium)
+[![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](CODE_OF_CONDUCT.md)
 
-The layout follows [LeRobot](https://github.com/huggingface/lerobot): one installable package under `src/`,
-abstract robot interfaces with dataclass configs, and command-line entry points configured with
-[draccus](https://github.com/dlwh/draccus).
+**Learning-based locomotion, navigation and world models for a small quadruped.** `qb1` covers the
+**robot model → simulation → learning → evaluation → deployment** loop for two variants of the same
+robot: **point-foot** (12 actuated joints) and **wheel-leg** (16, one wheel per leg). Everything runs on
+open-source simulators (MuJoCo, Isaac Lab).
 
-```
-src/qb1/
-├── description/     parametric robot model (YAML) -> MJCF and URDF
-├── robots/          Robot ABC; quadruped UDP client, shared-memory joint interface, mock robot
-├── sim/             MuJoCo model helpers, procedural indoor scenes
-├── locomotion/      velocity-tracking task (MuJoCo, rsl_rl VecEnv), PPO training, ONNX policy runner
-├── envs/            navigation environment contract and its MuJoCo implementation
-├── vln/             graph-guided zero-shot object/instruction navigation
-├── world_models/    JEPA world model, CEM / gradient planners, goal-reaching evaluation
-├── datasets/        episode recording and HDF5 storage
-└── scripts/         command-line entry points
-isaaclab/            Isaac Lab extension: velocity-tracking tasks for both variants
-ros2/qb1_bridge/     ROS 2 bridge (cmd_vel, odom, imu, TF) and Nav2 configuration
-```
+⚠️ **Legged robots are dangerous.** Read [SAFETY.md](SAFETY.md) before running anything on hardware.
+`qb1` is simulation-first by design and by default.
 
-## Installation
+## What this is / what this is not
+
+**This is:**
+
+- One installable package (`src/qb1`) laid out after [LeRobot](https://github.com/huggingface/lerobot):
+  abstract robot interfaces, dataclass configs and command-line entry points configured with
+  [draccus](https://github.com/dlwh/draccus).
+- A parametric robot description that generates MJCF and URDF for both variants.
+- Three learning stacks on top of a shared navigation interface:
+  - velocity-tracking **locomotion** with PPO, in MuJoCo and Isaac Lab;
+  - **zero-shot visual-language navigation** (VLN) with a scene graph and a language model;
+  - **latent world models** (JEPA) with model-predictive planning.
+- A robot interface for the real platform (high-level UDP, low-level shared memory) and a ROS 2 / Nav2
+  bridge.
+
+**This is not:**
+
+- ❌ A fork of LeRobot. We follow its design, and only depend on its dataset format for data exchange.
+- ❌ Firmware. The motor drivers and the robot's own controller stay in charge of the hardware.
+- ❌ Validated on hardware yet. Every hardware assumption is listed in
+  [docs/source/hardware.mdx](docs/source/hardware.mdx).
+
+## Quick Start
+
+Requires Python ≥ 3.10 (Isaac Lab needs 3.11).
 
 ```bash
+git clone https://github.com/qvelard/qb1.git
+cd qb1
 uv venv -p 3.12 && source .venv/bin/activate
-uv pip install -e ".[locomotion,vln,wm,dev]"
+uv pip install -e ".[locomotion,vln,wm,dev]"   # extras: mujoco, locomotion, vln, detection, wm, dev
 ```
 
-Extras: `mujoco`, `locomotion`, `vln`, `detection` (Grounding DINO + SAM through `transformers`), `wm`,
-`dev`. For headless rendering, use EGL on a GPU machine or OSMesa (`apt install libosmesa6`), and export
+For headless rendering, use EGL on a GPU machine or OSMesa (`apt install libosmesa6`), and export
 `MUJOCO_GL=egl` or `MUJOCO_GL=osmesa`.
 
-## Usage
-
-### Robot model
+The whole pipeline runs on a laptop CPU with small settings:
 
 ```bash
-qb1-build-description --variant=wheel_leg --output_dir=out/description   # writes .xml (MJCF) and .urdf
-```
+# 1. Generate the robot model (MJCF + URDF).
+qb1-build-description --variant=point_foot --output_dir=out/description
 
-Nominal parameters live in `src/qb1/description/params/*.yaml`. Collision geometry is primitive (boxes,
-capsules, spheres, cylinders). See [docs/hardware.md](docs/hardware.md) for the parameters still to be
-identified on the real robot.
-
-### Locomotion
-
-```bash
-# MuJoCo, CPU, for development and sim-to-sim checks
+# 2. Train a walking policy in MuJoCo and export it to ONNX.
 qb1-train-locomotion --env.variant=point_foot --env.num_envs=64 --ppo.max_iterations=1500
 qb1-play-locomotion --policy=outputs/locomotion/point_foot/policy.onnx --viewer=true
 
-# Isaac Lab, GPU, for training at scale: see isaaclab/README.md
+# 3. Record navigation episodes, train a world model, plan to goal images.
+qb1-record --output=data/nav.h5 --num_scenes=20 --episodes_per_scene=10
+qb1-train-wm --dataset=data/nav.h5 --output_dir=outputs/wm
+qb1-plan-wm --checkpoint=outputs/wm/last.pt --planner.solver=cem
+
+# 4. Zero-shot object-goal navigation (oracle detector, no language model).
+qb1-vln --num_scenes=5 --llm=none
 ```
 
-Both backends implement the same observation, action and reward definitions. The exported policy
-(`policy.onnx` + `policy.json`) runs in the MuJoCo navigation environment (`--env.mode=policy`) and on the
-robot's joint interface.
+See [docs/source/quickstart.mdx](docs/source/quickstart.mdx) for a step-by-step walkthrough.
 
-### Visual-language navigation
+## Robots & Control
 
-A zero-shot agent after UniGoal (Yin et al., CVPR 2025):
+`qb1` implements a LeRobot-style `Robot` interface. The real robot takes **body twists** and returns base
+and joint state:
 
-- occupancy mapping from depth;
-- an incremental 3D scene graph;
-- a goal graph built from a category, an instruction or an image;
-- graph alignment to choose between exploration, anchor-guided search and approach;
-- fast-marching planning.
+```python
+from qb1.robots.quadruped import ClientConfig, Quadruped, QuadrupedConfig
 
-```bash
-qb1-vln --num_scenes=5 --llm=none                         # oracle detector, no language model
-qb1-vln --detector=grounded_sam --llm=openai \
-        --llm_config.base_url=http://localhost:11434/v1 --llm_config.model=qwen2.5vl:7b
+robot = Quadruped(QuadrupedConfig(variant="point_foot", client=ClientConfig(robot_ip="192.168.234.1")))
+robot.connect()                                   # waits for state, takes control, stands up
+obs = robot.get_observation()                     # base pose and velocities, 16 joint positions and velocities
+robot.send_action({"vx": 0.2, "vy": 0.0, "wz": 0.0})   # clipped to the configured speed limits
+robot.disconnect()                                # zero command, then closes the link
 ```
 
-The language model client speaks the OpenAI chat API, so Ollama, vLLM and hosted endpoints work
-interchangeably. Metrics: success rate, SPL and distance to goal.
+| Layer | Interface | Where it runs | Module |
+|---|---|---|---|
+| High level | body twist + modes over UDP (JSON) | any machine on the robot's network | `qb1.robots.quadruped.HighLevelClient` |
+| Low level | joint PD targets through POSIX shared memory, 1 kHz | the robot's onboard computer | `qb1.robots.quadruped.lowlevel` |
+| ROS 2 | `cmd_vel`, `odom`, `imu`, TF; Nav2 configuration | any ROS 2 Jazzy machine | [`ros2/qb1_bridge`](ros2/qb1_bridge/README.md) |
+| Simulation | `NavEnv` contract (`reset`, `step(Twist)`) | MuJoCo, kinematic or policy-driven base | `qb1.envs` |
 
-### World models
+Nominal robot parameters live in `src/qb1/description/params/*.yaml`. Collision geometry is primitive
+(boxes, capsules, spheres, cylinders).
 
-LeWorldModel (Maes et al., 2026) is a JEPA trained end-to-end from pixels: next-embedding prediction plus
-the SIGReg regulariser. We extend it with optional state-probe and inverse-dynamics losses. Planning uses
-CEM or gradient descent toward the embedding of a goal image.
+## Datasets
 
-```bash
-qb1-record --output=data/nav.h5 --num_scenes=20 --episodes_per_scene=10        # pixels, twist, base state
-qb1-train-wm --dataset=data/nav.h5 --output_dir=outputs/wm                      # ViT-tiny, GPU
-qb1-plan-wm --checkpoint=outputs/wm/last.pt --planner.solver=cem                # closed-loop goal reaching
-```
+Navigation episodes are stored as HDF5, one dataset per column, plus episode lengths and offsets:
+
+| Column | Shape | Content |
+|---|---|---|
+| `pixels` | (H, W, 3) uint8 | front camera image |
+| `action` | (3,) | commanded body twist `[vx, vy, wz]` (m/s, rad/s) |
+| `state` | (7,) | `[x, y, cos(yaw), sin(yaw), vx, vy, wz]` |
+
+The column order is a public contract: see [docs/source/dataset_schema.mdx](docs/source/dataset_schema.mdx).
+
+## Models
+
+| Category | Method | Training | Status |
+|---|---|---|---|
+| **Locomotion** | PPO velocity tracking (rsl_rl), exported to ONNX | MuJoCo (CPU) or Isaac Lab (GPU) | sim only |
+| **World models** | LeWorldModel: JEPA + SIGReg, from pixels; CEM / gradient planning | `qb1-train-wm` | sim only |
+| **Navigation** | UniGoal-style zero-shot agent: occupancy map, scene graph, goal graph, fast marching | none (zero-shot) | sim only |
+
+- Locomotion: both backends implement the same observation, action and reward definitions. The exported
+  `policy.onnx` + `policy.json` runs in the MuJoCo navigation environment (`--env.mode=policy`) and on the
+  robot's joint interface. See [docs/source/locomotion.mdx](docs/source/locomotion.mdx) and
+  [isaaclab/README.md](isaaclab/README.md).
+- World models: next-embedding prediction plus the SIGReg regulariser, with optional state-probe and
+  inverse-dynamics losses. See [docs/source/world_models.mdx](docs/source/world_models.mdx).
+- Navigation: the language-model client speaks the OpenAI chat API, so Ollama, vLLM and hosted endpoints
+  work interchangeably. See [docs/source/vln.mdx](docs/source/vln.mdx).
+
+## Inference & Evaluation
+
+| Task | Command | Metrics |
+|---|---|---|
+| Locomotion | `qb1-play-locomotion --policy=<policy.onnx>` | velocity-tracking error, falls |
+| World-model planning | `qb1-plan-wm --checkpoint=<last.pt>` | success rate, final distance, random-policy baseline |
+| VLN | `qb1-vln --detector=grounded_sam --llm=openai` | success rate, SPL, distance to goal |
 
 Checkpoints are plain `state_dict`s with their config and normalisation statistics, loaded with
 `torch.load(..., weights_only=True)`.
 
-### Real robot
+## Hardware
+
+> 🚧 **Not validated on hardware yet.** The description and interfaces were written from public
+> documentation. [docs/source/hardware.mdx](docs/source/hardware.mdx) lists what must be measured on the
+> robot (joint order and signs, message keys, masses, torque limits, camera calibration) before trusting
+> simulation results.
+
+## Teleoperation
 
 ```bash
 qb1-teleop --client.robot_ip=192.168.234.1
 ```
 
-`qb1.robots.quadruped.Quadruped` exposes the robot through the `Robot` interface: body-twist actions and
-base and joint observations. `LowLevelInterface` gives direct joint control through shared memory, on the
-robot's computer. For Nav2, see [ros2/qb1_bridge](ros2/qb1_bridge/README.md).
+Keyboard teleoperation sends body twists through the high-level interface. For Nav2, see
+[ros2/qb1_bridge](ros2/qb1_bridge/README.md).
 
-## Development
+## Safety
 
-```bash
-make lint     # ruff + mypy
-make test     # pytest (CPU)
-```
+The high-level client clips every command to configured speed limits, and the robot interface sends a
+zero command on disconnect. **None of this replaces the operator.** Read [SAFETY.md](SAFETY.md).
 
-## Citing
+## Roadmap
 
-If you use the navigation or world-model components, please cite the original works:
+- [x] Parametric description (MJCF, URDF) for both variants
+- [x] Locomotion: MuJoCo and Isaac Lab tasks, PPO, ONNX export
+- [x] Zero-shot VLN agent and benchmark
+- [x] JEPA world model, CEM and gradient planners, goal-reaching evaluation
+- [x] ROS 2 bridge and Nav2 configuration
+- [ ] Datasets on the Hugging Face Hub as `LeRobotDataset`
+- [ ] Models on the Hub (world models, locomotion policies) and a `qb1` Collection
+- [ ] Hardware-in-the-loop over Ethernet or Wi-Fi: high-level twist from a PC, onboard locomotion policy
+- [ ] System identification and sim-to-real transfer
+
+## Resources
+
+- **[LeRobot](https://github.com/huggingface/lerobot):** the design `qb1` follows.
+- **[Isaac Lab](https://github.com/isaac-sim/IsaacLab)** and **[MuJoCo](https://github.com/google-deepmind/mujoco):** simulators.
+- **[Dataset schema](docs/source/dataset_schema.mdx):** the public observation and action contract.
+- **[Hardware checklist](docs/source/hardware.mdx):** what to measure on the robot.
+- **[ROS 2 bridge](ros2/qb1_bridge/README.md):** Nav2 integration.
+
+## Citation
+
+If you use `qb1`, please cite it, and the original works behind the navigation and world-model
+components:
 
 ```bibtex
+@misc{qb12026,
+  title  = {qb1: learning-based locomotion, navigation and world models for a small quadruped},
+  author = {the qb1 authors},
+  year   = {2026},
+  url    = {https://github.com/qvelard/qb1}
+}
 @article{yin2025unigoal,
   title   = {UniGoal: Towards Universal Zero-shot Goal-oriented Navigation},
   author  = {Yin, Hang and Xu, Xiuwei and Zhao, Linqing and Wang, Ziwei and Zhou, Jie and Lu, Jiwen},
@@ -131,6 +208,12 @@ If you use the navigation or world-model components, please cite the original wo
 }
 ```
 
-## Licence
+## Contribute
 
-Apache-2.0. Adapted third-party code is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## License
+
+Apache-2.0: see [LICENSE](LICENSE). `qb1` is developed by Stalium AI. It is not affiliated with or
+endorsed by Hugging Face. Adapted third-party code is listed in
+[docs/source/third_party.mdx](docs/source/third_party.mdx).
