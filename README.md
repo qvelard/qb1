@@ -36,20 +36,20 @@ open-source simulators (MuJoCo, Isaac Lab).
 
 **This is not:**
 
-- ❌ A fork of LeRobot. We follow its design, and only depend on its dataset format for data exchange.
+- ❌ A fork of LeRobot. We follow its design, and depend on it only for the `LeRobotDataset` format.
 - ❌ Firmware. The motor drivers and the robot's own controller stay in charge of the hardware.
 - ❌ Validated on hardware yet. Every hardware assumption is listed in
   [docs/source/hardware.mdx](docs/source/hardware.mdx).
 
 ## Quick Start
 
-Requires Python ≥ 3.10 (Isaac Lab needs 3.11).
+Requires Python ≥ 3.10 (Isaac Lab needs 3.11). The `hub` extra (LeRobotDataset) needs Python ≥ 3.12.
 
 ```bash
 git clone https://github.com/qvelard/qb1.git
 cd qb1
 uv venv -p 3.12 && source .venv/bin/activate
-uv pip install -e ".[locomotion,vln,wm,dev]"   # extras: mujoco, locomotion, vln, detection, wm, dev
+uv pip install -e ".[locomotion,vln,wm,hub,dev]"   # extras: mujoco, locomotion, vln, detection, wm, hub, dev
 ```
 
 For headless rendering, use EGL on a GPU machine or OSMesa (`apt install libosmesa6`), and export
@@ -65,9 +65,12 @@ qb1-build-description --variant=point_foot --output_dir=out/description
 qb1-train-locomotion --env.variant=point_foot --env.num_envs=64 --ppo.max_iterations=1500
 qb1-play-locomotion --policy=outputs/locomotion/point_foot/policy.onnx --viewer=true
 
-# 3. Record navigation episodes, train a world model, plan to goal images.
-qb1-record --output=data/nav.h5 --num_scenes=20 --episodes_per_scene=10
-qb1-train-wm --dataset=data/nav.h5 --output_dir=outputs/wm
+# 3. Record navigation episodes, publish them, train a world model, plan to goal images.
+hf auth login
+export HF_ORG=stalium        # the Stalium AI organisation on the Hugging Face Hub
+qb1-record --output=data/nav.h5 --num_scenes=20 --episodes_per_scene=10 \
+           --push_to_hub=true --repo_id=${HF_ORG}/qb1_mujoco_nav_random      # private by default
+qb1-train-wm --dataset=${HF_ORG}/qb1_mujoco_nav_random --output_dir=outputs/wm  # or a local .h5
 qb1-plan-wm --checkpoint=outputs/wm/last.pt --planner.solver=cem
 
 # 4. Zero-shot object-goal navigation (oracle detector, no language model).
@@ -103,15 +106,27 @@ Nominal robot parameters live in `src/qb1/description/params/*.yaml`. Collision 
 
 ## Datasets
 
-Navigation episodes are stored as HDF5, one dataset per column, plus episode lengths and offsets:
+Navigation episodes are published on the **Hugging Face Hub** as
+[`LeRobotDataset`](https://huggingface.co/docs/lerobot), under the [`stalium`](https://huggingface.co/stalium)
+organisation. Locally, `qb1` trains from an HDF5 cache: it is faster than video decoding for random window
+sampling, and any Hub dataset is converted to it once.
 
-| Column | Shape | Content |
+| Feature | Shape | Content |
 |---|---|---|
-| `pixels` | (H, W, 3) uint8 | front camera image |
+| `observation.images.front` | (H, W, 3), video | front camera image |
+| `observation.state` | (7,) | `[x, y, cos(yaw), sin(yaw), vx, vy, wz]` |
 | `action` | (3,) | commanded body twist `[vx, vy, wz]` (m/s, rad/s) |
-| `state` | (7,) | `[x, y, cos(yaw), sin(yaw), vx, vy, wz]` |
 
-The column order is a public contract: see [docs/source/dataset_schema.mdx](docs/source/dataset_schema.mdx).
+The order of the vectors is a public contract: see
+[docs/source/dataset_schema.mdx](docs/source/dataset_schema.mdx).
+
+⚠️ **Data policy.** Simulation datasets may be public. **Real-robot recordings stay private**: they can
+show people, rooms and places. Every `qb1` push is private unless `--private=false` is passed. See
+[docs/source/huggingface.mdx](docs/source/huggingface.mdx).
+
+| Dataset | Content | Visibility |
+|---|---|---|
+| [`stalium/qb1_mujoco_nav_random`](https://huggingface.co/datasets/stalium/qb1_mujoco_nav_random) | 60 episodes × 120 steps at 10 Hz, 64×64 RGB, 10 procedural MuJoCo scenes, smoothed random twists | private (demo) |
 
 ## Models
 
@@ -169,7 +184,7 @@ zero command on disconnect. **None of this replaces the operator.** Read [SAFETY
 - [x] Zero-shot VLN agent and benchmark
 - [x] JEPA world model, CEM and gradient planners, goal-reaching evaluation
 - [x] ROS 2 bridge and Nav2 configuration
-- [ ] Datasets on the Hugging Face Hub as `LeRobotDataset`
+- [x] Datasets on the Hugging Face Hub as `LeRobotDataset`
 - [ ] Models on the Hub (world models, locomotion policies) and a `qb1` Collection
 - [ ] Hardware-in-the-loop over Ethernet or Wi-Fi: high-level twist from a PC, onboard locomotion policy
 - [ ] System identification and sim-to-real transfer
@@ -179,6 +194,7 @@ zero command on disconnect. **None of this replaces the operator.** Read [SAFETY
 - **[LeRobot](https://github.com/huggingface/lerobot):** the design `qb1` follows.
 - **[Isaac Lab](https://github.com/isaac-sim/IsaacLab)** and **[MuJoCo](https://github.com/google-deepmind/mujoco):** simulators.
 - **[Dataset schema](docs/source/dataset_schema.mdx):** the public observation and action contract.
+- **[Hugging Face Hub](docs/source/huggingface.mdx):** data policy, authentication, naming, conversion.
 - **[Hardware checklist](docs/source/hardware.mdx):** what to measure on the robot.
 - **[ROS 2 bridge](ros2/qb1_bridge/README.md):** Nav2 integration.
 

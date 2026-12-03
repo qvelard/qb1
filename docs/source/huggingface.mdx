@@ -1,0 +1,60 @@
+# Hugging Face Hub
+
+`qb1` publishes its datasets on the Hugging Face Hub under the [`stalium`](https://huggingface.co/stalium)
+organisation, in the [LeRobotDataset](https://huggingface.co/docs/lerobot) format, so that they open in the
+Hub dataset viewer, LeRobot and stable-worldmodel.
+
+## Data policy
+
+| Data | Default visibility | Why |
+|---|---|---|
+| Simulation (MuJoCo, Isaac Lab) | private, may be made public | no personal data |
+| Real robot | **private** | camera images can show people, rooms and places |
+
+Every `qb1` push is private unless `--private=false` is passed explicitly.
+
+## Setup
+
+```bash
+pip install -e ".[hub]"      # Python >= 3.12 for lerobot
+hf auth login                # a token with write access to the organisation
+export HF_ORG=stalium
+```
+
+## Naming
+
+`<org>/qb1_<simulator or robot>_<task>[_<detail>]`, for example `stalium/qb1_mujoco_nav_random`.
+
+## Record and push
+
+```bash
+qb1-record --output=data/nav.h5 --push_to_hub=true --repo_id=${HF_ORG}/qb1_mujoco_nav_random
+```
+
+`qb1-record` writes the HDF5 file, converts it to a LeRobotDataset and pushes it. From Python:
+
+```python
+from qb1.hub.datasets import push_dataset
+
+push_dataset("data/nav.h5", "stalium/qb1_mujoco_nav_random", private=True)
+```
+
+## Train from the Hub
+
+```bash
+qb1-train-wm --dataset=${HF_ORG}/qb1_mujoco_nav_random --output_dir=outputs/wm
+```
+
+A Hub id is downloaded and converted once to an HDF5 cache in `$QB1_CACHE` (default `~/.cache/qb1`).
+Training samples random windows, which is faster on decoded, chunked arrays than on video. Pin a version
+with `--dataset_revision=<tag or commit>`.
+
+| Function (`qb1.hub.datasets`) | Purpose |
+|---|---|
+| `hdf5_to_lerobot(h5, repo_id, root=...)` | HDF5 → local LeRobotDataset |
+| `lerobot_to_hdf5(repo_id, out, root=...)` | LeRobotDataset (Hub or local) → HDF5 |
+| `resolve_dataset(spec)` | local path, or Hub id → cached HDF5 |
+| `push_dataset(h5, repo_id, private=True)` | convert and push |
+
+Images go through video coding, which is lossy: a round trip keeps states and actions exactly, and
+images within a few grey levels.

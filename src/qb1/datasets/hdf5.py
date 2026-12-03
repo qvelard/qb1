@@ -89,3 +89,9 @@ class EpisodeReader:
 
     def close(self) -> None:
         self._f.close()
+
+    def __enter__(self) -> EpisodeReader:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()

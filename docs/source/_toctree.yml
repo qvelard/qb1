@@ -17,7 +17,9 @@
 - sections:
     - local: dataset_schema
       title: Dataset schema
-  title: Datasets
+    - local: huggingface
+      title: Hugging Face Hub
+  title: Datasets & Hub
   isExpanded: false
 
 - sections:

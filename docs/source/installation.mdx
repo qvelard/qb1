@@ -6,7 +6,7 @@
 git clone https://github.com/qvelard/qb1.git
 cd qb1
 uv venv -p 3.12 && source .venv/bin/activate
-uv pip install -e ".[locomotion,vln,wm,dev]"
+uv pip install -e ".[locomotion,vln,wm,hub,dev]"
 ```
 
 | Extra | Contents |
@@ -16,6 +16,7 @@ uv pip install -e ".[locomotion,vln,wm,dev]"
 | `vln` | mapping, fast marching, OpenAI-compatible LLM client |
 | `detection` | Grounding DINO and SAM through `transformers` |
 | `wm` | world models: PyTorch, einops, h5py, `transformers` (ViT) |
+| `hub` | Hugging Face Hub: `huggingface_hub`, `lerobot` (LeRobotDataset, Python >= 3.12) |
 | `dev` | ruff, mypy, pytest, pre-commit |
 
 ## Headless rendering
