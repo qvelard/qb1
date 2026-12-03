@@ -1,0 +1,14 @@
+qb1_bridge:
+  ros__parameters:
+    robot_ip: 192.168.234.1
+    send_port: 8081
+    recv_port: 8080
+    max_forward_speed: 1.0  # m/s at full joystick deflection; calibrate on hardware
+    max_lateral_speed: 0.5
+    max_yaw_rate: 1.5
+    rate_hz: 50.0
+    cmd_vel_timeout_s: 0.5
+    odom_frame: odom
+    base_frame: base_link
+    publish_odom_tf: true  # disable when a lidar-inertial odometry pipeline publishes odom -> base_link
+    request_control: true
