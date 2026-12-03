@@ -83,3 +83,82 @@ def test_resolve_local_path(tmp_path: Path) -> None:
     path = tmp_path / "nav.h5"
     _write_episodes(path, num_episodes=1)
     assert resolve_dataset(path) == path
+
+
+def _small_world_model():  # type: ignore[no-untyped-def]
+    from qb1.world_models.jepa import JEPA, WorldModelConfig
+
+    cfg = WorldModelConfig(
+        encoder="conv",
+        image_size=32,
+        embed_dim=32,
+        projector_hidden_dim=64,
+        predictor_depth=1,
+        predictor_heads=2,
+        predictor_dim_head=16,
+        predictor_mlp_dim=64,
+        sigreg_num_proj=16,
+    )
+    return JEPA(cfg).eval()
+
+
+def test_world_model_save_load(tmp_path: Path) -> None:
+    import torch
+    from huggingface_hub import ModelCard
+
+    from qb1.hub.models import load_world_model, save_world_model
+    from qb1.world_models.jepa import save_checkpoint
+
+    torch.manual_seed(0)
+    model = _small_world_model()
+    normalizer = {"action": {"mean": [0.0, 0.0, 0.0], "std": [1.0, 1.0, 1.0]}}
+    out = save_world_model(
+        tmp_path / "published",
+        model,
+        normalizer,
+        repo_id="stalium/qb1_wm_test",
+        datasets=["stalium/qb1_mujoco_nav_random"],
+        metrics={"success_rate": 0.6},
+        demo=True,
+    )
+    assert {p.name for p in out.iterdir()} == {
+        "model.safetensors",
+        "config.json",
+        "normalizer.json",
+        "README.md",
+    }
+
+    pixels = torch.rand(2, 3, 3, 32, 32)
+    loaded, ckpt = load_world_model(out)
+    assert ckpt["normalizer"] == normalizer
+    with torch.no_grad():
+        torch.testing.assert_close(loaded.encode(pixels), model.encode(pixels))
+
+    save_checkpoint(tmp_path / "last.pt", model, normalizer)
+    from_pt, _ = load_world_model(tmp_path / "last.pt")
+    with torch.no_grad():
+        torch.testing.assert_close(from_pt.encode(pixels), model.encode(pixels))
+
+    card = ModelCard.load(out / "README.md")
+    assert card.data.license == "apache-2.0"
+    assert "world-model" in card.data.tags
+    assert card.data.datasets == ["stalium/qb1_mujoco_nav_random"]
+    assert "Demonstration checkpoint" in card.text
+    assert "| success_rate | 0.6 |" in card.text
+
+
+def test_locomotion_card() -> None:
+    from qb1.hub.cards import locomotion_card
+
+    spec = {"joint_names": [f"j{i}" for i in range(12)], "num_leg_joints": 12, "control_dt": 0.02}
+    card = locomotion_card("stalium/qb1_locomotion_point_foot", spec, variant="point_foot")
+    assert "locomotion" in card.data.tags and card.data.library_name == "onnx"
+    assert "(45 values)" in card.text
+
+
+def test_resolve_local_policy(tmp_path: Path) -> None:
+    from qb1.hub.models import resolve_locomotion_policy
+
+    path = tmp_path / "policy.onnx"
+    assert resolve_locomotion_policy(path) == path
+    assert resolve_locomotion_policy("outputs/x/policy.onnx") == Path("outputs/x/policy.onnx")

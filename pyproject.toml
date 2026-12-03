@@ -26,7 +26,7 @@ locomotion = ["qb1[mujoco]", "torch>=2.4", "tensordict>=0.10", "rsl-rl-lib>=5.0"
 vln = ["qb1[mujoco]", "scipy>=1.11", "scikit-fmm>=2023.4", "openai>=1.40", "pillow>=10.0"]
 detection = ["torch>=2.4", "transformers>=4.45"]
 wm = ["qb1[mujoco]", "torch>=2.4", "einops>=0.8", "h5py>=3.10", "transformers>=4.45"]
-hub = ["huggingface_hub>=1.0", "lerobot[dataset]>=0.7,<0.8; python_version>='3.12'"]
+hub = ["huggingface_hub>=1.0", "safetensors>=0.4", "lerobot[dataset]>=0.7,<0.8; python_version>='3.12'"]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "pre-commit>=3.7", "types-PyYAML"]
 
 [project.scripts]
@@ -39,6 +39,7 @@ qb1-vln = "qb1.scripts.run_vln:main"
 qb1-record = "qb1.scripts.record:main"
 qb1-train-wm = "qb1.scripts.train_wm:main"
 qb1-plan-wm = "qb1.scripts.plan_wm:main"
+qb1-push = "qb1.scripts.push:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

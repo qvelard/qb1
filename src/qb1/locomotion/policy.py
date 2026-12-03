@@ -20,6 +20,12 @@ class LocomotionPolicy:
     def __init__(self, onnx_path: str | Path, spec: LocomotionSpec | None = None) -> None:
         import onnxruntime as ort
 
+        from qb1.hub import is_repo_id
+
+        if is_repo_id(onnx_path):  # Hugging Face repo id: download policy.onnx + policy.json
+            from qb1.hub.models import resolve_locomotion_policy
+
+            onnx_path = resolve_locomotion_policy(onnx_path)
         onnx_path = Path(onnx_path)
         self.spec = spec or LocomotionSpec.load(onnx_path.with_suffix(".json"))
         self.session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])

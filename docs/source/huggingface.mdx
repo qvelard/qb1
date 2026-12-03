@@ -1,6 +1,6 @@
 # Hugging Face Hub
 
-`qb1` publishes its datasets on the Hugging Face Hub under the [`stalium`](https://huggingface.co/stalium)
+`qb1` publishes its datasets and models on the Hugging Face Hub under the [`stalium`](https://huggingface.co/stalium)
 organisation, in the [LeRobotDataset](https://huggingface.co/docs/lerobot) format, so that they open in the
 Hub dataset viewer, LeRobot and stable-worldmodel.
 
@@ -58,3 +58,31 @@ with `--dataset_revision=<tag or commit>`.
 
 Images go through video coding, which is lossy: a round trip keeps states and actions exactly, and
 images within a few grey levels.
+
+## Models
+
+| Artefact | Files on the Hub | Load with |
+|---|---|---|
+| World model | `model.safetensors`, `config.json` (`WorldModelConfig`), `normalizer.json`, `README.md` | `qb1.hub.models.load_world_model(repo_id)`, `qb1-plan-wm --checkpoint=<repo_id>` |
+| Locomotion policy | `policy.onnx`, `policy.json` (`LocomotionSpec`), `README.md` | `LocomotionPolicy(<repo_id>)`, `qb1-play-locomotion --policy=<repo_id>` |
+
+The published world-model format has no pickled code. Every model card carries YAML metadata (licence,
+tags, training datasets), the model configuration, metrics and limitations.
+
+```bash
+qb1-push --kind=world_model --path=outputs/wm/last.pt --repo_id=${HF_ORG}/qb1_wm_<encoder>_<data> \
+         --datasets='[stalium/qb1_mujoco_nav_random]' --metrics_json=outputs/wm/eval.json
+qb1-push --kind=locomotion --path=outputs/locomotion/point_foot/policy.onnx \
+         --repo_id=${HF_ORG}/qb1_locomotion_point_foot --variant=point_foot
+```
+
+`qb1-push` is private by default (`--private=false` to publish) and adds the artefact to the `qb1`
+Collection of the repository's organisation (`--collection=false` to skip).
+
+## Published artefacts
+
+| Repository | Type | Visibility |
+|---|---|---|
+| [`stalium/qb1_mujoco_nav_random`](https://huggingface.co/datasets/stalium/qb1_mujoco_nav_random) | dataset | private |
+| [`stalium/qb1_wm_conv64_mujoco_nav`](https://huggingface.co/stalium/qb1_wm_conv64_mujoco_nav) | world model (demo) | private |
+| [`qb1` Collection](https://huggingface.co/collections/stalium/qb1-6b11b8eaafe47f238e836781) | collection | private |

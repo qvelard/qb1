@@ -136,6 +136,18 @@ show people, rooms and places. Every `qb1` push is private unless `--private=fal
 | **World models** | LeWorldModel: JEPA + SIGReg, from pixels; CEM / gradient planning | `qb1-train-wm` | sim only |
 | **Navigation** | UniGoal-style zero-shot agent: occupancy map, scene graph, goal graph, fast marching | none (zero-shot) | sim only |
 
+Published checkpoints (all in the [`qb1` Collection](https://huggingface.co/collections/stalium/qb1-6b11b8eaafe47f238e836781)):
+
+| Model | Content | Visibility |
+|---|---|---|
+| [`stalium/qb1_wm_conv64_mujoco_nav`](https://huggingface.co/stalium/qb1_wm_conv64_mujoco_nav) | demonstration world model: conv encoder, 64×64, trained on `qb1_mujoco_nav_random`; CEM goal reaching 60 % on 20 episodes | private (demo) |
+
+```bash
+qb1-plan-wm --checkpoint=stalium/qb1_wm_conv64_mujoco_nav --planner.solver=cem    # Hub id or local path
+qb1-play-locomotion --policy=<org>/<locomotion repo>                              # downloads policy.onnx + .json
+qb1-push --kind=world_model --path=outputs/wm/last.pt --repo_id=${HF_ORG}/<name>  # private by default
+```
+
 - Locomotion: both backends implement the same observation, action and reward definitions. The exported
   `policy.onnx` + `policy.json` runs in the MuJoCo navigation environment (`--env.mode=policy`) and on the
   robot's joint interface. See [docs/source/locomotion.mdx](docs/source/locomotion.mdx) and
@@ -153,8 +165,8 @@ show people, rooms and places. Every `qb1` push is private unless `--private=fal
 | World-model planning | `qb1-plan-wm --checkpoint=<last.pt>` | success rate, final distance, random-policy baseline |
 | VLN | `qb1-vln --detector=grounded_sam --llm=openai` | success rate, SPL, distance to goal |
 
-Checkpoints are plain `state_dict`s with their config and normalisation statistics, loaded with
-`torch.load(..., weights_only=True)`.
+Training checkpoints are plain `state_dict`s with their config and normalisation statistics, loaded with
+`torch.load(..., weights_only=True)`. Published checkpoints use `safetensors` plus JSON config files.
 
 ## Hardware
 
@@ -185,7 +197,8 @@ zero command on disconnect. **None of this replaces the operator.** Read [SAFETY
 - [x] JEPA world model, CEM and gradient planners, goal-reaching evaluation
 - [x] ROS 2 bridge and Nav2 configuration
 - [x] Datasets on the Hugging Face Hub as `LeRobotDataset`
-- [ ] Models on the Hub (world models, locomotion policies) and a `qb1` Collection
+- [x] Models on the Hub (world models, locomotion policies) and a `qb1` Collection
+- [ ] A converged locomotion policy published on the Hub
 - [ ] Hardware-in-the-loop over Ethernet or Wi-Fi: high-level twist from a PC, onboard locomotion policy
 - [ ] System identification and sim-to-real transfer
 

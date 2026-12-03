@@ -15,7 +15,6 @@ from qb1.envs.mujoco_nav_env import MujocoNavEnv, MujocoNavEnvConfig
 from qb1.sim.scenes import SceneSpec
 from qb1.world_models.data import Normalizer
 from qb1.world_models.evaluation import run_goal_episode, summarize
-from qb1.world_models.jepa import load_checkpoint
 from qb1.world_models.planner import PlannerConfig, WorldModelPlanner
 
 
@@ -41,9 +40,22 @@ class PlanWorldModelConfig:
     output: Path | None = None
 
 
+def _load(spec: Path, device: str) -> tuple:
+    """A training checkpoint (.pt), a published directory, or a Hub repo id."""
+    from qb1.hub import is_repo_id
+
+    if is_repo_id(spec) or Path(spec).is_dir():
+        from qb1.hub.models import load_world_model
+
+        return load_world_model(str(spec), map_location=device)
+    from qb1.world_models.jepa import load_checkpoint
+
+    return load_checkpoint(spec, map_location=device)
+
+
 @draccus.wrap()
 def main(cfg: PlanWorldModelConfig) -> None:
-    model, ckpt = load_checkpoint(cfg.checkpoint, map_location=cfg.planner.device)
+    model, ckpt = _load(cfg.checkpoint, cfg.planner.device)
     planner = WorldModelPlanner(model, Normalizer(ckpt["normalizer"]), cfg.planner)
     results = []
     for scene in range(cfg.num_scenes):
