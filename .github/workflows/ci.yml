@@ -25,7 +25,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libosmesa6 ffmpeg
       - uses: astral-sh/setup-uv@v3
       - run: uv venv -p ${{ matrix.python-version }}
-      - run: uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+      # torch and torchvision from the same index: lerobot (hub extra) depends on torchvision.
+      - run: uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
       - run: uv pip install -e ".[locomotion,vln,wm,hub,dev]"
       - run: uv run ruff check src tests isaaclab ros2
       - run: uv run ruff format --check src tests isaaclab ros2
