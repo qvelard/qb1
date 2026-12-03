@@ -16,6 +16,10 @@ The two sources disagree. Lift the robot, move one joint at a time and check whi
 changes in `Quadruped.get_observation()` and `LowLevelInterface.read()`. Also check the sign
 conventions of abduction, hip and knee against the URDF axes (`qb1-build-description`).
 
+For the onboard policy, `qb1-deploy-locomotion --dry_run=true` streams the measured and target joint
+vectors in canonical order; record any sign flip or zero offset in the calibration YAML it accepts
+(`qb1.deploy.joints`), see [onboard locomotion](hil_onboard).
+
 ## Message keys
 
 The JSON key names in `protocol.decode` are assumptions. The decoder ignores keys it does not know.

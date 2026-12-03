@@ -193,6 +193,19 @@ qb1-hil --task=wm_goal --env.link=wifi --env.robot_ip=<address> --checkpoint=sta
 
 See [docs/source/hil.mdx](docs/source/hil.mdx).
 
+**Our locomotion policy on the joints.** The policy runs on the onboard computer, the only machine with
+the joint-level shared memory, next to a 1 kHz joint writer; the PC sends twist and mode over the same link.
+A link drop stops the robot in place, standing; only a hardware fault (tilt, joint limits, stale IMU,
+missed writes) switches to damping.
+
+```bash
+qb1-deploy-locomotion --policy=<dir>/policy.onnx --sim=true          # rehearse on a PC (MuJoCo shared memory)
+qb1-deploy-locomotion --policy=<dir>/policy.onnx --dry_run=true      # onboard, robot on a stand: no writes
+qb1-teleop --target=onboard --link=wifi --onboard.robot_ip=<address> # u stand, p policy, x damping
+```
+
+See [docs/source/hil_onboard.mdx](docs/source/hil_onboard.mdx).
+
 ## Teleoperation
 
 ```bash
@@ -205,7 +218,8 @@ Keyboard teleoperation sends body twists through the high-level interface. For N
 ## Safety
 
 The high-level client clips every command to configured speed limits, and the robot interface sends a
-zero command on disconnect. **None of this replaces the operator.** Read [SAFETY.md](SAFETY.md).
+zero command on disconnect. The onboard runner damps the joints on any hardware fault and stops in place
+when the link drops. **None of this replaces the operator.** Read [SAFETY.md](SAFETY.md).
 
 ## Roadmap
 
@@ -218,7 +232,9 @@ zero command on disconnect. **None of this replaces the operator.** Read [SAFETY
 - [x] Models on the Hub (world models, locomotion policies) and a `qb1` Collection
 - [ ] A converged locomotion policy published on the Hub
 - [x] Hardware-in-the-loop over Ethernet or Wi-Fi, high level: twist from a PC (`qb1-hil`, `qb1-hil-check`)
-- [ ] Hardware-in-the-loop, low level: our locomotion policy onboard, supervised from the PC
+- [x] Hardware-in-the-loop, low level: our locomotion policy onboard, supervised from the PC
+      (`qb1-deploy-locomotion`, rehearsed against a shared-memory simulator)
+- [ ] Onboard bring-up on the robot: joint signs and offsets, vendor controller hand-over
 - [ ] System identification and sim-to-real transfer
 
 ## Resources
@@ -228,6 +244,7 @@ zero command on disconnect. **None of this replaces the operator.** Read [SAFETY
 - **[Dataset schema](docs/source/dataset_schema.mdx):** the public observation and action contract.
 - **[Hugging Face Hub](docs/source/huggingface.mdx):** data policy, authentication, naming, conversion.
 - **[Hardware-in-the-loop](docs/source/hil.mdx):** link profiles, link check, real-robot runs.
+- **[Onboard locomotion](docs/source/hil_onboard.mdx):** modes, faults, deadman, bring-up.
 - **[Hardware checklist](docs/source/hardware.mdx):** what to measure on the robot.
 - **[ROS 2 bridge](ros2/qb1_bridge/README.md):** Nav2 integration.
 

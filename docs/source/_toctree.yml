@@ -12,7 +12,9 @@
     - local: robots
       title: Robots & control
     - local: hil
-      title: Hardware-in-the-loop
+      title: Hardware-in-the-loop (high level)
+    - local: hil_onboard
+      title: Hardware-in-the-loop (onboard locomotion)
   title: Robots & control
   isExpanded: false
 

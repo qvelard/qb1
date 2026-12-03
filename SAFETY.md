@@ -44,11 +44,17 @@ Move to the next stage only after the previous one behaves as expected. Stop at 
 - [ ] Battery charged and seated.
 - [ ] `qb1-hil-check` reports GO for the link in use (Ethernet or Wi-Fi) before walking.
 - [ ] After any change to joint-level code: the stand test again, before the floor.
+- [ ] Onboard policy: vendor controller stopped, `--dry_run=true` on a stand checked joint by joint
+      (index, sign, offset) before the first write.
 
 ## What `qb1` does and does not enforce
 
-`qb1` **does**: clip body-twist commands to the configured speed limits, and send a zero command before it
-disconnects.
+`qb1` **does**:
+- clip body-twist commands to the configured speed limits, and send a zero command before it disconnects;
+- in the onboard locomotion runner (`qb1-deploy-locomotion`):
+  - switch to joint damping on a hardware fault (base tilt, joint beyond its limits, stale IMU, missed
+    1 kHz writes, non-finite policy output) and stay there until the operator asks for passive;
+  - stop in place, standing, when the PC's commands stop arriving.
 
 `qb1` **does not**: replace the robot's own controller protections, detect obstacles on its own outside
 the navigation stacks, or guarantee that a learned policy is stable on hardware.

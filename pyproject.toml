@@ -28,6 +28,7 @@ detection = ["torch>=2.4", "transformers>=4.45"]
 wm = ["qb1[mujoco]", "torch>=2.4", "einops>=0.8", "h5py>=3.10", "transformers>=4.45"]
 hub = ["huggingface_hub>=1.0", "safetensors>=0.4", "lerobot[dataset]>=0.7,<0.8; python_version>='3.12'"]
 hil = ["opencv-python-headless>=4.9"]
+deploy = ["onnxruntime>=1.18"]  # onboard computer: numpy, pyyaml and draccus come with the core
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "pre-commit>=3.7", "types-PyYAML"]
 
 [project.scripts]
@@ -43,6 +44,7 @@ qb1-plan-wm = "qb1.scripts.plan_wm:main"
 qb1-push = "qb1.scripts.push:main"
 qb1-hil-check = "qb1.scripts.hil_check:main"
 qb1-hil = "qb1.scripts.hil:main"
+qb1-deploy-locomotion = "qb1.scripts.deploy_locomotion:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

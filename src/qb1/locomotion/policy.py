@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from qb1.locomotion.spec import LocomotionSpec
-from qb1.sim.mujoco_robot import quat_rotate_inverse
+from qb1.utils.rotations import projected_gravity
 
 
 class LocomotionPolicy:
@@ -28,7 +28,11 @@ class LocomotionPolicy:
             onnx_path = resolve_locomotion_policy(onnx_path)
         onnx_path = Path(onnx_path)
         self.spec = spec or LocomotionSpec.load(onnx_path.with_suffix(".json"))
-        self.session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+        options = ort.SessionOptions()
+        # A small MLP: one thread is as fast and leaves the other cores to the 1 kHz joint writer.
+        options.intra_op_num_threads = 1
+        options.inter_op_num_threads = 1
+        self.session = ort.InferenceSession(str(onnx_path), options, providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
         self.default_q = np.asarray(self.spec.default_joint_pos, dtype=np.float32)
         self.last_action = np.zeros(self.spec.num_joints, dtype=np.float32)
@@ -46,7 +50,7 @@ class LocomotionPolicy:
     ) -> np.ndarray:
         s = self.spec
         nl = s.num_leg_joints
-        gravity = quat_rotate_inverse(np.asarray(quat_wxyz, dtype=np.float64), np.array([0.0, 0.0, -1.0]))
+        gravity = projected_gravity(quat_wxyz)
         return np.concatenate(
             [
                 np.asarray(ang_vel_body) * s.ang_vel_scale,
