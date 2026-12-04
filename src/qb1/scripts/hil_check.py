@@ -8,7 +8,7 @@ The robot must be powered and on a stand. Only ``--command_test=true`` moves it:
 
 Examples:
     qb1-hil-check --link=ethernet
-    qb1-hil-check --link=wifi --robot_ip=<robot address on the Wi-Fi network> --raw_log=logs/raw.jsonl
+    qb1-hil-check --link=wifi --raw_log=logs/raw.jsonl    # robot at 192.168.234.1, its access point
 """
 
 import json

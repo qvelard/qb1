@@ -1,7 +1,9 @@
 import ctypes
 import json
+import math
 import socket
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -16,10 +18,88 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+FIXTURE = Path(__file__).parent / "fixtures" / "robot_state_2026-12-04.json"
+
+
+def _real_samples() -> dict[str, dict]:
+    return {m["type"]: m for m in json.loads(FIXTURE.read_text())["messages"]}
+
+
 def test_remote_message_is_normalised():
+    # semantic forward 2.0 (clipped to 1), yaw -0.5 (right), lateral 0.25 (left)
     msg = json.loads(protocol.remote("sdk", 2.0, -0.5, 0.25))
-    assert msg["joystick"] == [1.0, -0.5, 0.25, 0.0]
+    assert msg["joystick"] == [-0.25, -1.0, 0.5, 0.0]
     assert len(msg["button"]) == protocol.NUM_BUTTONS
+
+
+def test_joystick_uses_the_firmware_slots_and_signs():
+    # The firmware reads [lateral (+right), forward (+backward), yaw (+right), head], measured on the robot.
+    wire = protocol.joystick_to_wire
+    assert wire(1, 0, 0) == [0.0, -1.0, 0.0, 0.0]  # forward: slot 1, negated
+    assert wire(0, 1, 0) == [0.0, 0.0, -1.0, 0.0]  # turn left (REP-103 +): slot 2, negated
+    assert wire(0, 0, 1) == [-1.0, 0.0, 0.0, 0.0]  # strafe left (REP-103 +): slot 0, negated
+    assert wire(0, 0, 0, 0.5) == [0.0, 0.0, 0.0, 0.5]  # head untouched
+    assert all(math.copysign(1.0, v) == 1.0 for v in wire(0, 0, 0))  # no -0.0 on the wire
+    assert protocol.wire_to_joystick(wire(0.3, -0.2, 0.1, 0.4)) == pytest.approx((0.3, -0.2, 0.1, 0.4))
+
+
+def test_decode_real_robot_samples():
+    samples = _real_samples()
+    state = protocol.RobotState()
+    for kind, msg in samples.items():
+        assert protocol.decode(json.dumps(msg).encode(), state) == kind
+
+    assert (state.control_mode, state.motion_mode, state.motion_type, state.function_mode) == (
+        "init",
+        "rest",
+        "unknown",
+        "remote",
+    )
+    assert state.motor_temp is not None and state.motor_temp.shape == (16,)
+    np.testing.assert_array_equal(state.motor_temp[:4], [31, 30, 29, 0])
+    assert state.temp_flag == 0
+
+    # quat is w, x, y, z: its yaw equals rpy[2]
+    w, x, y, z = state.quat_wxyz
+    yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+    assert yaw == pytest.approx(state.rpy[2], abs=1e-3)
+    assert state.acc[2] == pytest.approx(9.54, abs=0.01)
+
+    # leg_joint_info nests its arrays; abad and foot are in the capture
+    leg = samples["leg_joint_info"]["leg_joint_info"]
+    np.testing.assert_array_equal(state.joint_pos[:, 0], leg["leg_abad_joint"])
+    np.testing.assert_array_equal(state.joint_vel[:, 0], leg["leg_abad_joint_vel"])
+    np.testing.assert_array_equal(state.joint_torque[:, 0], leg["leg_abad_joint_torque"])
+    np.testing.assert_array_equal(state.joint_pos[:, 3], leg["leg_foot_joint"])
+
+    np.testing.assert_allclose(state.position, samples["odom_info"]["position"])
+    np.testing.assert_allclose(state.lin_vel_body, samples["odom_info"]["v_body"])
+    assert state.battery_percent == 73.0
+    assert state.model == "XG"
+    assert state.faults[0]["submodule"] == "logitech_connect"
+    assert state.speed_level == "low"
+    np.testing.assert_allclose(state.speed_limits["low"], [1.0, 0.5, 1.0])
+    np.testing.assert_allclose(state.speed_limits["mid"], [2.0, 0.8, 2.0])
+    np.testing.assert_allclose(state.speed_limits["high"], [3.0, 1.0, 3.0])
+
+
+def test_decode_reads_every_joint_of_the_nested_layout():
+    names = ("abad", "hip", "knee", "foot")
+    inner = {f"leg_{n}_joint": [10 * j + i for i in range(4)] for j, n in enumerate(names)}
+    raw = json.dumps({"type": "leg_joint_info", "leg_joint_info": inner}).encode()
+    state = protocol.RobotState()
+    assert protocol.decode(raw, state) == "leg_joint_info"
+    expected = [[0, 10, 20, 30], [1, 11, 21, 31], [2, 12, 22, 32], [3, 13, 23, 33]]
+    np.testing.assert_array_equal(state.joint_pos, expected)
+
+
+def test_decode_drops_malformed_fields_without_raising():
+    state = protocol.RobotState()
+    bad = {"type": "feedback", "control_mode": "rl", "motor_temp": ["hot"] * 16}
+    assert protocol.decode(json.dumps(bad).encode(), state) is None
+    assert protocol.decode(json.dumps({"type": "imu_info", "quat": "w"}).encode(), state) is None
+    no_power = {"type": "dev_info", "battery": {"power": None}}
+    assert protocol.decode(json.dumps(no_power).encode(), state) is None
 
 
 def test_decode_tolerates_nesting_and_garbage():
@@ -64,8 +144,16 @@ def test_client_drives_mock_robot():
                 robot.send_action({"vx": 0.5, "vy": 0.0, "wz": 0.0})
                 time.sleep(0.02)
             obs = robot.get_observation()
+        state = robot.client.state()
         assert obs["base.position"][0] > 0.1
+        assert abs(obs["base.position"][1]) < 1e-6
         assert obs["base.lin_vel"][0] == pytest.approx(0.5, abs=1e-3)
+        assert obs["joints.pos"].reshape(4, 4)[:, 1] == pytest.approx([0.7] * 4)
+        assert state.control_mode == "rl" and state.function_mode == "sdk"
+        np.testing.assert_allclose(state.speed_limits["high"], [3.0, 1.0, 3.0])
+        # forward rides wire slot 1, negated
+        remotes = [m["joystick"] for m in mock.received if m["type"] == "remote"]
+        assert remotes[0][1] < 0 and remotes[0][0] == 0.0 and remotes[0][2] == 0.0
         kinds = {m["type"] for m in mock.received}
         assert {"heartbeat", "cmd", "remote"} <= kinds
         assert any(m.get("cmd") == Command.STAND_UP for m in mock.received)

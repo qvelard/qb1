@@ -181,15 +181,15 @@ Run the planners and agents on a PC while the robot walks, over **wired Ethernet
 body twists and reads odometry back; joint control stays on the robot.
 
 ```bash
-qb1-hil-check --link=wifi --robot_ip=<address>          # RTT, loss, jitter, message rates -> GO / NO-GO
+qb1-hil-check --link=wifi                               # RTT, loss, jitter, message rates -> GO / NO-GO
 qb1-hil --task=record --env.link=ethernet --repo_id=${HF_ORG}/qb1_real_nav_teleop   # teleop, pushed private
-qb1-hil --task=wm_goal --env.link=wifi --env.robot_ip=<address> --checkpoint=stalium/qb1_wm_conv64_mujoco_nav
+qb1-hil --task=wm_goal --env.link=wifi --checkpoint=stalium/qb1_wm_conv64_mujoco_nav
 ```
 
-| Link | Twist rate | Deadman | Images |
-|---|---|---|---|
-| Ethernet | 50 Hz | 0.2 s | up to 640 px |
-| Wi-Fi | 20 Hz | 0.5 s | 320 px |
+| Link | Robot address | Twist rate | Deadman | Images |
+|---|---|---|---|---|
+| Ethernet | 192.168.168.168 | 50 Hz | 0.2 s | up to 640 px |
+| Wi-Fi (robot is the access point) | 192.168.234.1 | 20 Hz | 0.5 s | 320 px |
 
 See [docs/source/hil.mdx](docs/source/hil.mdx).
 
@@ -201,7 +201,7 @@ missed writes) switches to damping.
 ```bash
 qb1-deploy-locomotion --policy=<dir>/policy.onnx --sim=true          # rehearse on a PC (MuJoCo shared memory)
 qb1-deploy-locomotion --policy=<dir>/policy.onnx --dry_run=true      # onboard, robot on a stand: no writes
-qb1-teleop --target=onboard --link=wifi --onboard.robot_ip=<address> # u stand, p policy, x damping
+qb1-teleop --target=onboard --link=wifi                              # u stand, p policy, x damping
 ```
 
 See [docs/source/hil_onboard.mdx](docs/source/hil_onboard.mdx).
@@ -209,7 +209,7 @@ See [docs/source/hil_onboard.mdx](docs/source/hil_onboard.mdx).
 ## Teleoperation
 
 ```bash
-qb1-teleop --client.robot_ip=192.168.234.1
+qb1-teleop --client.robot_ip=192.168.234.1     # Wi-Fi; 192.168.168.168 over Ethernet
 ```
 
 Keyboard teleoperation sends body twists through the high-level interface. For Nav2, see

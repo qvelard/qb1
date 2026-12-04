@@ -61,10 +61,9 @@ def test_stream_stats() -> None:
 def test_profiles_and_clip() -> None:
     eth, wifi = PROFILES["ethernet"], PROFILES["wifi"]
     assert eth.command_rate_hz > wifi.command_rate_hz and eth.deadman_s < wifi.deadman_s
-    assert wifi.robot_ip is None
+    # robot eth0 static address; robot is the Wi-Fi access point (measured 2026-12-04)
+    assert (eth.robot_ip, wifi.robot_ip) == ("192.168.168.168", "192.168.234.1")
     assert wifi.stop_repeats > eth.stop_repeats >= 1
-    with pytest.raises(ValueError, match="robot_ip"):
-        RealNavEnv(RealNavEnvConfig(link="wifi"))
     t = clip_twist(Twist(vx=2.0, vy=-1.0, wz=3.0, duration_s=-1.0), 0.3, 0.5)
     assert (t.vx, t.vy, t.wz, t.duration_s) == (0.3, -0.3, 0.5, 0.0)
 

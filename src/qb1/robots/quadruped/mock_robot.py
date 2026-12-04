@@ -1,7 +1,9 @@
 """A fake onboard controller speaking the UDP protocol, for tests and offline development.
 
-It integrates the commanded body velocity kinematically and streams ``imu_info``, ``odom_info`` and
-``feedback`` messages back to the client.
+It reads the ``remote`` joystick in the firmware's slot order and signs, integrates the commanded body
+velocity kinematically and streams ``imu_info``, ``odom_info``, ``leg_joint_info``, ``feedback``,
+``dog_state`` and ``speed_set`` back to the client, in the shapes the real robot sends (captured on
+2026-12-04).
 """
 
 from __future__ import annotations
@@ -12,7 +14,16 @@ import socket
 import threading
 import time
 
-from qb1.robots.quadruped.protocol import Command
+from qb1.robots.quadruped.protocol import Command, wire_to_joystick
+
+# Joint angles (abad, hip, knee) per leg, not measured: only there to give leg_joint_info non-zero values.
+_LYING = (0.17, 1.2, -2.6)
+_STANDING = (0.0, 0.7, -1.4)
+_SPEED_SET = {
+    "low": {"x": 1.0, "y": 0.5, "yaw": 1.0},
+    "mid": {"x": 2.0, "y": 0.8, "yaw": 2.0},
+    "high": {"x": 3.0, "y": 1.0, "yaw": 3.0},
+}
 
 
 class MockRobot:
@@ -66,7 +77,7 @@ class MockRobot:
             elif cmd == Command.REQUEST_SDK_CONTROL:
                 self.controller_role = msg.get("role")
         elif msg.get("type") == "remote" and self.standing:
-            fwd, yaw, lat, _ = msg["joystick"]
+            fwd, yaw, lat, _ = wire_to_joystick(msg["joystick"])
             self.cmd = (fwd * self.scale[0], lat * self.scale[2], yaw * self.scale[1])
 
     def _publish(self) -> None:
@@ -75,6 +86,17 @@ class MockRobot:
         vx, vy, wz = self.cmd
         c, s = math.cos(self.yaw), math.sin(self.yaw)
         half = self.yaw / 2
+        abad, hip, knee = _STANDING if self.standing else _LYING
+        sides = (1, -1, 1, -1)
+        joints = {
+            "leg_abad_joint": [side * abad for side in sides],
+            "leg_hip_joint": [hip] * 4,
+            "leg_knee_joint": [knee] * 4,
+            "leg_foot_joint": [0.0] * 4,
+        }
+        for name in list(joints):
+            joints[f"{name}_vel"] = [0.0] * 4
+            joints[f"{name}_torque"] = [0.0] * 4
         messages = [
             {
                 "type": "imu_info",
@@ -91,13 +113,19 @@ class MockRobot:
                 "v_world": [c * vx - s * vy, s * vx + c * vy, 0],
                 "omega_world": [0, 0, wz],
             },
+            {"type": "leg_joint_info", "leg_joint_info": joints},
             {
                 "type": "feedback",
-                "function": 1 if self.controller_role == "sdk" else 0,
-                "control_mode": 0,
-                "motion_mode": 1 if self.standing else 0,
-                "motion_type": 0,
+                "function": "sdk" if self.controller_role == "sdk" else "remote",
+                "control_mode": "rl" if self.standing else "init",
+                "motion_mode": "rest",
+                "motion_type": "unknown",
+                "motor_temp": [31, 30, 29, 0] * 4,
+                "target_id": -1,
+                "temp_flag": 0,
             },
+            {"type": "dog_state", "model": "XG", "power": 73, "temp": 47.0},
+            {"type": "speed_set", "level": "low", **_SPEED_SET},
         ]
         for m in messages:
             self._sock.sendto(json.dumps(m).encode(), self._client_addr)

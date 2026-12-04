@@ -36,7 +36,8 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-DEFAULT_PORT = 43900
+# UDP port of the command channel, on the robot. Not 43900: the vendor motion controller (mc_ctrl) binds it.
+DEFAULT_PORT = 43910
 MODES = ("passive", "stand", "policy", "damping")
 
 
@@ -181,7 +182,7 @@ class OnboardServer:
 
 @dataclass
 class OnboardClientConfig:
-    robot_ip: str = "192.168.234.1"
+    robot_ip: str = "192.168.234.1"  # the robot's Wi-Fi access point; over Ethernet use 192.168.168.168
     port: int = DEFAULT_PORT
     bind_ip: str = "0.0.0.0"
     recv_port: int = 0  # 0: any free port; telemetry comes back to the sending socket

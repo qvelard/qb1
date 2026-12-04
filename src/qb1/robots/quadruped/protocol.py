@@ -1,10 +1,14 @@
 """Wire protocol of the onboard high-level controller: JSON messages over UDP.
 
-Outgoing messages are documented by the vendor. Incoming field names were recovered for interoperability and
-must be confirmed with a packet capture on hardware; the decoder is tolerant to missing fields and to payloads
-nested under a ``"data"`` key.
+Outgoing messages are documented by the vendor. The incoming message shapes decoded here were checked
+against a capture of the robot's state stream on 2026-12-04
+(``tests/fixtures/robot_state_2026-12-04.json``): the status fields of ``feedback`` are strings, and
+``leg_joint_info`` nests its arrays under a ``"leg_joint_info"`` key. The decoder is tolerant to missing
+fields and to payloads nested under a ``"data"`` key, and drops (returns None for) a message whose fields
+have an unexpected type instead of raising.
 
-Leg arrays on the wire use the order [FL, FR, RL, RR], which matches :data:`qb1.description.LEGS`.
+Leg arrays in ``leg_joint_info`` are documented in the order [FL, FR, RL, RR], which matches
+:data:`qb1.description.LEGS`. That order is not yet checked on hardware (see ``docs/source/hardware.mdx``).
 """
 
 from __future__ import annotations
@@ -66,6 +70,25 @@ def command(role: str, cmd: Command) -> bytes:
     return encode({"type": "cmd", "role": role, "cmd": int(cmd)})
 
 
+def joystick_to_wire(forward: float, yaw: float, lateral: float, head: float = 0.0) -> list[float]:
+    """Map semantic joystick axes onto the slots and signs the robot's firmware reads.
+
+    The arguments follow ROS REP-103 and are normalised to [-1, 1] (values outside are clipped): ``forward``
+    positive forward, ``yaw`` positive to the left (counter-clockwise seen from above), ``lateral`` positive
+    to the left. The vendor document gives the ``joystick`` array as ``[forward, rotation, lateral, head]``,
+    but the firmware reads ``[lateral (+right), forward (+backward), yaw (+right), head]``: this was measured
+    on the robot by pulsing each slot and reading odometry and the gyro.
+    """
+    fwd, wz, lat, hd = (float(np.clip(v, -1.0, 1.0)) for v in (forward, yaw, lateral, head))
+    return [0.0 - lat, 0.0 - fwd, 0.0 - wz, hd]  # 0.0 - x: no -0.0 on the wire
+
+
+def wire_to_joystick(axes: list[float]) -> tuple[float, float, float, float]:
+    """Inverse of :func:`joystick_to_wire`: ``(forward, yaw, lateral, head)`` from a wire joystick array."""
+    lat, fwd, wz, head = (float(v) for v in axes)
+    return 0.0 - fwd, 0.0 - wz, 0.0 - lat, head
+
+
 def remote(
     role: str,
     forward: float,
@@ -74,11 +97,14 @@ def remote(
     head: float = 0.0,
     buttons: list[float] | None = None,
 ) -> bytes:
-    """Joystick message. Axes are normalised to [-1, 1]: [forward, yaw, lateral, head]."""
-    axes = [float(np.clip(v, -1.0, 1.0)) for v in (forward, yaw, lateral, head)]
+    """Joystick message from semantic axes in [-1, 1] (REP-103: forward, yaw left, lateral left, head).
+
+    The axes are reordered and sign-flipped for the firmware by :func:`joystick_to_wire`.
+    """
     btn = list(buttons) if buttons is not None else [0.0] * NUM_BUTTONS
     if len(btn) != NUM_BUTTONS:
         raise ValueError(f"expected {NUM_BUTTONS} buttons, got {len(btn)}")
+    axes = joystick_to_wire(forward, yaw, lateral, head)
     return encode({"type": "remote", "role": role, "joystick": axes, "button": btn})
 
 
@@ -97,12 +123,22 @@ class RobotState:
     joint_pos: np.ndarray = field(default_factory=lambda: np.zeros((4, 4)))  # [leg, (abad, hip, knee, foot)]
     joint_vel: np.ndarray = field(default_factory=lambda: np.zeros((4, 4)))
     joint_torque: np.ndarray = field(default_factory=lambda: np.zeros((4, 4)))
-    control_mode: int | None = None
-    motion_mode: int | None = None
-    motion_type: int | None = None
-    function_mode: int | None = None
+    # feedback: the robot sends names, e.g. control_mode "init", motion_mode "rest", motion_type "unknown",
+    # function "remote". Integer values (vendor document) are kept as their decimal string.
+    control_mode: str | None = None
+    motion_mode: str | None = None
+    motion_type: str | None = None
+    function_mode: str | None = None
+    # 16 motor temperatures (deg C) in the robot's motor order, not reordered: four per leg (abad, hip, knee,
+    # foot), 0 for absent motors. The first four matched dev_info's right_front motors in the 2026-12-04
+    # capture.
+    motor_temp: np.ndarray | None = None
+    temp_flag: int | None = None
     battery_percent: float | None = None
     model: str | None = None
+    # speed_set: the active level ("low", "mid", "high") and the maximum [x, y, yaw] (m/s, m/s, rad/s) of each
+    speed_level: str | None = None
+    speed_limits: dict[str, np.ndarray] = field(default_factory=dict)
     faults: list[dict] = field(default_factory=list)
     stamp: dict[str, float] = field(default_factory=dict)
 
@@ -119,7 +155,11 @@ def _vec(payload: dict, key: str, size: int) -> np.ndarray | None:
 
 
 def decode(raw: bytes, state: RobotState) -> str | None:
-    """Update ``state`` in place from one datagram. Returns the message type, or None if unparseable."""
+    """Update ``state`` in place from one datagram.
+
+    Returns the message type, or None if the datagram is not a JSON message or a known message has a field of
+    an unexpected type (``state`` may then be partly updated). Never raises on robot input.
+    """
     try:
         msg = json.loads(raw)
     except (UnicodeDecodeError, json.JSONDecodeError):
@@ -130,7 +170,15 @@ def decode(raw: bytes, state: RobotState) -> str | None:
     payload = msg.get("data", msg)
     if not isinstance(payload, dict):
         return kind
+    try:
+        _apply(kind, payload, state)
+    except (TypeError, ValueError, AttributeError):
+        return None
+    state.stamp[kind] = time.monotonic()
+    return kind
 
+
+def _apply(kind: str, payload: dict[str, Any], state: RobotState) -> None:
     if kind == "imu_info":
         for key, attr, size in (
             ("quat", "quat_wxyz", 4),
@@ -152,6 +200,10 @@ def decode(raw: bytes, state: RobotState) -> str | None:
             if v is not None:
                 setattr(state, attr, v)
     elif kind == "leg_joint_info":
+        # The robot nests the arrays: {"type": "leg_joint_info", "leg_joint_info": {"leg_abad_joint": [...]}}
+        nested = payload.get("leg_joint_info")
+        if isinstance(nested, dict):
+            payload = nested
         for j, name in enumerate(_JOINT_KEYS):
             for suffix, target in (
                 ("", state.joint_pos),
@@ -162,11 +214,19 @@ def decode(raw: bytes, state: RobotState) -> str | None:
                 if v is not None:
                     target[:, j] = v
     elif kind == "feedback":
-        for key in ("control_mode", "motion_mode", "motion_type"):
+        for key, attr in (
+            ("control_mode", "control_mode"),
+            ("motion_mode", "motion_mode"),
+            ("motion_type", "motion_type"),
+            ("function", "function_mode"),
+        ):
             if key in payload:
-                setattr(state, key, int(payload[key]))
-        if "function" in payload:
-            state.function_mode = int(payload["function"])
+                setattr(state, attr, str(payload[key]))
+        temps = _vec(payload, "motor_temp", 16)
+        if temps is not None:
+            state.motor_temp = temps
+        if "temp_flag" in payload:
+            state.temp_flag = int(payload["temp_flag"])
     elif kind == "dev_info":
         battery = payload.get("battery", {})
         if isinstance(battery, dict) and "power" in battery:
@@ -179,6 +239,9 @@ def decode(raw: bytes, state: RobotState) -> str | None:
     elif kind == "fault_info":
         faults = payload.get("faults", [payload])
         state.faults = [f for f in faults if isinstance(f, dict)]
-
-    state.stamp[kind] = time.monotonic()
-    return kind
+    elif kind == "speed_set":
+        if "level" in payload:
+            state.speed_level = str(payload["level"])
+        for level, limits in payload.items():
+            if isinstance(limits, dict) and {"x", "y", "yaw"} <= limits.keys():
+                state.speed_limits[level] = np.array([limits["x"], limits["y"], limits["yaw"]], dtype=float)
