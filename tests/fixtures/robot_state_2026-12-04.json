@@ -2,8 +2,8 @@
   "source": "UDP payloads sent to port 8080 on the robot by dog_task, one per message type, captured read-only on 2026-12-04 with the robot lying down (firmware versions in the 'version' message).",
   "edits": [
     "dog_state: serial number, MAC addresses, device name and SSID replaced with placeholders",
-    "leg_joint_info: the capture was cut after leg_foot_joint_vel; leg_hip_joint* and leg_knee_joint* were not recorded and are left out",
-    "resources, dev_info: the capture was cut mid-list; only the complete entries are kept"
+    "resources, dev_info: the capture was cut mid-list; only the complete entries are kept",
+    "leg_joint_info: the first capture was cut after leg_foot_joint_vel; this complete sample was read separately on the same day, robot still lying down"
   ],
   "messages": [
     {
@@ -95,16 +95,16 @@
           -0.17387190461158752
         ],
         "leg_abad_joint_torque": [
-          0.002288818359375,
-          0.003204345703125,
-          -0.000457763671875,
-          -0.006866455078125
+          -0.004119873046875,
+          0.004119873046875,
+          0.004119873046875,
+          0.015106201171875
         ],
         "leg_abad_joint_vel": [
-          -0.0069427490234375,
-          -0.0049591064453125,
-          -0.0069427490234375,
-          0.0267791748046875
+          0.0109100341796875,
+          -0.0029754638671875,
+          0.0109100341796875,
+          -0.0069427490234375
         ],
         "leg_foot_joint": [
           0.0,
@@ -123,6 +123,42 @@
           -0.0,
           0.0,
           -0.0
+        ],
+        "leg_hip_joint": [
+          2.797816038131714,
+          2.9271364212036133,
+          2.9675722122192383,
+          2.9698610305786133
+        ],
+        "leg_hip_joint_torque": [
+          -0.000457763671875,
+          0.001373291015625,
+          -0.000457763671875,
+          0.002288818359375
+        ],
+        "leg_hip_joint_vel": [
+          -0.0089263916015625,
+          0.0089263916015625,
+          0.0148773193359375,
+          -0.0168609619140625
+        ],
+        "leg_knee_joint": [
+          -2.4027516841888428,
+          -2.609511375427246,
+          -2.695343494415283,
+          -2.631636619567871
+        ],
+        "leg_knee_joint_torque": [
+          -0.000457763671875,
+          0.003204345703125,
+          0.002288818359375,
+          -0.000457763671875
+        ],
+        "leg_knee_joint_vel": [
+          0.0128936767578125,
+          -0.0128936767578125,
+          -0.0109100341796875,
+          0.0029754638671875
         ]
       },
       "type": "leg_joint_info"

@@ -65,12 +65,13 @@ def test_decode_real_robot_samples():
     assert yaw == pytest.approx(state.rpy[2], abs=1e-3)
     assert state.acc[2] == pytest.approx(9.54, abs=0.01)
 
-    # leg_joint_info nests its arrays; abad and foot are in the capture
+    # leg_joint_info nests its 12 arrays: (abad, hip, knee, foot) x (position, _vel, _torque)
     leg = samples["leg_joint_info"]["leg_joint_info"]
-    np.testing.assert_array_equal(state.joint_pos[:, 0], leg["leg_abad_joint"])
-    np.testing.assert_array_equal(state.joint_vel[:, 0], leg["leg_abad_joint_vel"])
-    np.testing.assert_array_equal(state.joint_torque[:, 0], leg["leg_abad_joint_torque"])
-    np.testing.assert_array_equal(state.joint_pos[:, 3], leg["leg_foot_joint"])
+    assert len(leg) == 12
+    for j, name in enumerate(("abad", "hip", "knee", "foot")):
+        np.testing.assert_array_equal(state.joint_pos[:, j], leg[f"leg_{name}_joint"])
+        np.testing.assert_array_equal(state.joint_vel[:, j], leg[f"leg_{name}_joint_vel"])
+        np.testing.assert_array_equal(state.joint_torque[:, j], leg[f"leg_{name}_joint_torque"])
 
     np.testing.assert_allclose(state.position, samples["odom_info"]["position"])
     np.testing.assert_allclose(state.lin_vel_body, samples["odom_info"]["v_body"])

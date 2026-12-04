@@ -42,9 +42,9 @@ Checked on 2026-12-04 against one sample of each message the robot sends on port
 - [x] `odom_info`: `position`, `v_body`, `omega_body`, `v_world`, `omega_world`, `time_stamp` (ns).
 - [x] `leg_joint_info`: the arrays are nested,
   `{"type": "leg_joint_info", "leg_joint_info": {"leg_abad_joint": [4], "leg_abad_joint_vel": [4],
-  "leg_abad_joint_torque": [4], ...}}`, four values per array. `abad` and `foot` were in the capture; the
-  capture was cut before the `hip` and `knee` arrays, whose names are assumed to follow the same pattern.
-  The `foot` arrays are zero (no foot motors on the point-foot variant). Leg order: see above.
+  "leg_abad_joint_torque": [4], ...}}`: exactly 12 keys, `leg_{abad,hip,knee,foot}_joint` and the same
+  with `_vel` and `_torque`, four values each. Lying down: hip about +2.80 to +2.97 rad, knee about −2.40
+  to −2.70 rad. The `foot` arrays are zero (no foot motors on the point-foot variant). Leg order: see above.
 - [x] `feedback`: strings, not integers: `control_mode` (`"init"` lying down), `motion_mode` (`"rest"`),
   `motion_type` (`"unknown"`), `function` (`"remote"`), plus `motor_temp` (16 integers, °C, 0 for absent
   motors), `target_id` (−1) and `temp_flag` (0). Decoding them as integers raised and stopped the client's
@@ -59,7 +59,7 @@ Checked on 2026-12-04 against one sample of each message the robot sends on port
 
 Still open:
 
-- [ ] The `hip` and `knee` keys of `leg_joint_info`, and the leg order.
+- [ ] The leg order of `leg_joint_info`.
 - [ ] **No state reaches a PC on our robot.** `dog_task` sends the 8080 stream only to its configured target
   on the robot itself (loopback), where the Stalium gateway holds the port. A PC sending heartbeats to port
   8081 gets nothing back. See [the HIL open points](hil).
