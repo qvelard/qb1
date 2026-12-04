@@ -13,7 +13,8 @@ is pressed.
 
 Examples:
     qb1-teleop --client.robot_ip=192.168.234.1 --step=0.1
-    qb1-teleop --target=onboard --link=wifi --onboard.robot_ip=<address>
+    qb1-teleop --target=onboard --link=wifi
+    qb1-teleop --target=onboard --link=ethernet --onboard.robot_ip=192.168.168.168
 """
 
 import select

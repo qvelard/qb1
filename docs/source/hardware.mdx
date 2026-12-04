@@ -13,7 +13,14 @@ policies on it.
 | qb1 (canonical) | FL, FR, RL, RR | `description.LEGS` |
 
 The two sources disagree. Lift the robot, move one joint at a time and check which canonical index
-changes in `Quadruped.get_observation()` and `LowLevelInterface.read()`. Also check the sign
+changes in `Quadruped.get_observation()` and `LowLevelInterface.read()`.
+
+Still open after the 2026-12-04 capture: `dev_info` lists the motors starting with `right_front_a`,
+`right_front_h`, `right_front_k`, `right_front_f`, then `left_front_*`, and the first four of `feedback`'s
+`motor_temp` match those motors' temperatures, which suggests the vendor counts legs from the right front.
+`leg_joint_info` does not name its legs. With the robot lying down its abduction angles were +0.174,
+−0.174, +0.149, −0.174 rad: entries alternate in sign, which does not tell [FL, FR, RL, RR] from [FR, FL,
+RR, RL] without knowing the abad sign convention. Only the one-leg-at-a-time check settles it. Also check the sign
 conventions of abduction, hip and knee against the URDF axes (`qb1-build-description`).
 
 For the onboard policy, `qb1-deploy-locomotion --dry_run=true` streams the measured and target joint
@@ -22,9 +29,40 @@ vectors in canonical order; record any sign flip or zero offset in the calibrati
 
 ## Message keys
 
-The JSON key names in `protocol.decode` are assumptions. The decoder ignores keys it does not know.
-Record a few seconds of traffic (`tcpdump -i <iface> -w state.pcap udp port 8080`) and compare the
-payloads with `protocol.py`. Fix the keys there; the rest of the stack uses `RobotState`.
+The decoder ignores keys it does not know. Record a few seconds of traffic
+(`tcpdump -i <iface> -w state.pcap udp port 8080`) and compare the payloads with `protocol.py`. Fix the keys
+there; the rest of the stack uses `RobotState`.
+
+Checked on 2026-12-04 against one sample of each message the robot sends on port 8080 (robot lying down,
+`dog_task` 0.6.4, `mc` 0.5.1-xg). The samples, with the serial number and MAC addresses replaced, are in
+`tests/fixtures/robot_state_2026-12-04.json` and `tests/test_robot_client.py` decodes them.
+
+- [x] `imu_info`: `quat` (w, x, y, z: the yaw computed from it equals `rpy[2]`, −1.713 rad), `rpy`,
+  `gyro`, `acc`.
+- [x] `odom_info`: `position`, `v_body`, `omega_body`, `v_world`, `omega_world`, `time_stamp` (ns).
+- [x] `leg_joint_info`: the arrays are nested,
+  `{"type": "leg_joint_info", "leg_joint_info": {"leg_abad_joint": [4], "leg_abad_joint_vel": [4],
+  "leg_abad_joint_torque": [4], ...}}`: exactly 12 keys, `leg_{abad,hip,knee,foot}_joint` and the same
+  with `_vel` and `_torque`, four values each. Lying down: hip about +2.80 to +2.97 rad, knee about −2.40
+  to −2.70 rad. The `foot` arrays are zero (no foot motors on the point-foot variant). Leg order: see above.
+- [x] `feedback`: strings, not integers: `control_mode` (`"init"` lying down), `motion_mode` (`"rest"`),
+  `motion_type` (`"unknown"`), `function` (`"remote"`), plus `motor_temp` (16 integers, °C, 0 for absent
+  motors), `target_id` (−1) and `temp_flag` (0). Decoding them as integers raised and stopped the client's
+  receive thread.
+- [x] `dog_state`: `model` (`"XG"`), `power` (battery %), `temp`, `speed`, `shift_speed`, `angle`,
+  `angle_speed`, and identifiers (`sn`, `mac`, `bluetooth_mac`, `dev_name`, `ssid`).
+- [x] `dev_info`: `battery` (`power` %, `volt` mV, `current` mA, `temp` m°C, `error`) and `motor`, a list of
+  `{position, temp, volt, current, error}`.
+- [x] `speed_set`: `level` and the `x` / `y` / `yaw` maxima of `low`, `mid` and `high` (see Speed scaling).
+- [x] `fault_info`: `faults`, a list of `{error_code, info, level, module, submodule}`.
+- Not decoded: `navigation_state`, `target_detection`, `version`, `resources`, `heartbeat`.
+
+Still open:
+
+- [ ] The leg order of `leg_joint_info`.
+- [ ] **No state reaches a PC on our robot.** `dog_task` sends the 8080 stream only to its configured target
+  on the robot itself (loopback), where the Stalium gateway holds the port. A PC sending heartbeats to port
+  8081 gets nothing back. See [the HIL open points](hil).
 
 ## Dynamics
 
@@ -43,6 +81,25 @@ payloads with `protocol.py`. Fix the keys there; the rest of the stack uses `Rob
 `ClientConfig.max_forward_speed`, `max_lateral_speed` and `max_yaw_rate` convert m/s and rad/s to
 normalised joystick values. Calibrate them with the robot's motion-capture or odometry velocity at full
 deflection, for each speed level.
+
+The robot's `speed_set` message (2026-12-04) reports these maxima, decoded into `RobotState.speed_limits`:
+
+| Level | x (m/s) | y (m/s) | yaw (rad/s) |
+|---|---|---|---|
+| low (active in the capture) | 1.0 | 0.5 | 1.0 |
+| mid | 2.0 | 0.8 | 2.0 |
+| high | 3.0 | 1.0 | 3.0 |
+
+The defaults (1.0 m/s, 0.5 m/s, 1.5 rad/s) match the low level except the yaw rate. Whether full deflection
+actually reaches these maxima is not measured yet.
+
+## Joystick axes
+
+The vendor document gives the `remote` joystick as `[forward, rotation, lateral, head]`. The firmware reads
+`[lateral (+right), forward (+backward), yaw (+right), head]`; this was measured on the robot while walking,
+by pulsing each slot and reading odometry and the gyro. qb1 keeps REP-103 semantics everywhere (forward +,
+lateral + to the left, yaw + counter-clockwise) and converts only in `protocol.joystick_to_wire`. Before the
+first floor run, `qb1-hil-check --command_test=true` should show the odometry moving forward.
 
 ## Camera
 

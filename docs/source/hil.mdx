@@ -20,7 +20,7 @@ thresholds of `qb1-hil-check`. Every value can be overridden on the command line
 
 | | Ethernet | Wi-Fi |
 |---|---|---|
-| Robot address | `192.168.234.1` | to be identified (robot as access point or as client): pass `--env.robot_ip` |
+| Robot address | `192.168.168.168` (static, on the robot's `eth0`) | `192.168.234.1` (the robot is the access point) |
 | Twist stream | 50 Hz | 20 Hz |
 | Longest acceptable gap (deadman) | 0.2 s | 0.5 s |
 | Camera frames | up to 640 px wide | downscaled to 320 px wide |
@@ -30,13 +30,21 @@ thresholds of `qb1-hil-check`. Every value can be overridden on the command line
 
 These are starting values, to be confirmed on the actual network.
 
+Addresses measured on the robot on 2026-12-04:
+
+- **Wi-Fi.** The robot is the access point (`ap0`, `192.168.234.1`); the PC joins its network.
+- **Ethernet.** `eth0` has two static addresses, `192.168.168.168/24` and `192.168.144.100/24` (the second
+  network holds the gimbal camera, `192.168.144.25`). Give the PC a static address in `192.168.168.0/24`.
+
+`--env.robot_ip` (or `--robot_ip` for `qb1-hil-check`) overrides the profile's address.
+
 ## 1. Check the link
 
 Robot powered, on a stand:
 
 ```bash
 qb1-hil-check --link=ethernet --raw_log=logs/raw.jsonl
-qb1-hil-check --link=wifi --robot_ip=<address> --command_test=true    # moves the legs: stand only
+qb1-hil-check --link=wifi --command_test=true    # moves the legs: stand only
 ```
 
 It reports ICMP round trips (p50 / p95 / p99, loss, jitter), the rate and largest gap of every state message
@@ -53,7 +61,7 @@ qb1-hil --task=record --env.link=ethernet --output=data/real_nav.h5 --episodes=5
         --repo_id=stalium/qb1_real_nav_teleop
 
 # World-model goal reaching: you place the robot at the goal, then back at the start
-qb1-hil --task=wm_goal --env.link=wifi --env.robot_ip=<address> \
+qb1-hil --task=wm_goal --env.link=wifi \
         --checkpoint=stalium/qb1_wm_conv64_mujoco_nav --env.camera.source=opencv --env.camera.url=<url>
 
 # Zero-shot object navigation (needs a depth camera)
@@ -69,7 +77,7 @@ Speed caps for HIL runs are lower than the robot's maxima: `--env.max_speed=0.3`
 from qb1.envs.nav_env import Twist
 from qb1.envs.real_nav_env import RealNavEnv, RealNavEnvConfig
 
-env = RealNavEnv(RealNavEnvConfig(link="wifi", robot_ip="<address>"))
+env = RealNavEnv(RealNavEnvConfig(link="wifi"))  # robot at 192.168.234.1
 obs, _ = env.reset()                    # world frame fixed at the current pose
 obs, *_ = env.step(Twist(vx=0.2, duration_s=1.0))
 env.close()                             # zero command, then disconnect
@@ -89,6 +97,13 @@ images respect the profile.
 
 ## Open points
 
-- The robot's Wi-Fi address and mode (access point or client).
+- **No state comes back to the PC on our robot.** The vendor's `dog_task` sends its state stream (port 8080)
+  only to its configured target, on the robot itself (loopback), where the Stalium gateway holds port 8080. A
+  PC that sends heartbeats to the robot's port 8081 is not added as a destination and receives nothing, so
+  `qb1-hil-check` reports "no state message within 5 s". Seen on 2026-12-04; not handled in qb1. Possible
+  ways out, none tried: point `dog_task`'s target at the PC, or relay port 8080 from the robot.
+- The joystick order and signs were measured on the robot while walking and are applied by
+  `protocol.joystick_to_wire`. A `qb1-hil-check --command_test=true` run should still show the odometry moving
+  forward, not sideways, before the floor test.
 - The camera: device, stream URL, intrinsics and whether it provides depth.
 - The robot's own command timeout, to compare with the deadman values above.

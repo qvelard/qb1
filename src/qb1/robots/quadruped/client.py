@@ -20,12 +20,14 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ClientConfig:
-    robot_ip: str = "192.168.234.1"
+    robot_ip: str = "192.168.234.1"  # the robot's Wi-Fi access point; over Ethernet use 192.168.168.168
     send_port: int = 8081
     recv_port: int = 8080
     bind_ip: str = "0.0.0.0"
     role: str = "sdk"
-    # Speeds reached at full joystick deflection. Calibrate on hardware for each speed level.
+    # Speeds reached at full joystick deflection. Calibrate on hardware for each speed level. The robot's
+    # speed_set message reports x / y / yaw maxima of 1.0 / 0.5 / 1.0 (low), 2.0 / 0.8 / 2.0 (mid) and
+    # 3.0 / 1.0 / 3.0 (high) in m/s and rad/s (RobotState.speed_limits).
     max_forward_speed: float = 1.0  # m/s
     max_lateral_speed: float = 0.5  # m/s
     max_yaw_rate: float = 1.5  # rad/s
@@ -121,7 +123,11 @@ class HighLevelClient:
         self.send_command(Command.EMERGENCY_STOP)
 
     def set_velocity(self, vx: float, vy: float, wz: float) -> None:
-        """Body-frame velocity set-point (m/s, m/s, rad/s), clipped to the configured maxima."""
+        """Body-frame velocity set-point (m/s, m/s, rad/s), clipped to the configured maxima.
+
+        REP-103 signs: ``vx`` positive forward, ``vy`` positive to the left, ``wz`` positive counter-clockwise
+        (turning left). :func:`protocol.remote` converts to the firmware's joystick slots.
+        """
         c = self.config
         self._send(
             protocol.remote(c.role, vx / c.max_forward_speed, wz / c.max_yaw_rate, vy / c.max_lateral_speed)

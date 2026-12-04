@@ -1,0 +1,345 @@
+{
+  "source": "UDP payloads sent to port 8080 on the robot by dog_task, one per message type, captured read-only on 2026-12-04 with the robot lying down (firmware versions in the 'version' message).",
+  "edits": [
+    "dog_state: serial number, MAC addresses, device name and SSID replaced with placeholders",
+    "resources, dev_info: the capture was cut mid-list; only the complete entries are kept",
+    "leg_joint_info: the first capture was cut after leg_foot_joint_vel; this complete sample was read separately on the same day, robot still lying down"
+  ],
+  "messages": [
+    {
+      "control_mode": "init",
+      "function": "remote",
+      "motion_mode": "rest",
+      "motion_type": "unknown",
+      "motor_temp": [
+        31,
+        30,
+        29,
+        0,
+        30,
+        29,
+        30,
+        0,
+        30,
+        30,
+        29,
+        0,
+        30,
+        30,
+        30,
+        0
+      ],
+      "target_id": -1,
+      "temp_flag": 0,
+      "type": "feedback"
+    },
+    {
+      "acc": [
+        -0.0562119223177433,
+        -0.2138623744249344,
+        9.537806510925293
+      ],
+      "gyro": [
+        -0.0013626085128635168,
+        0.0020431021694093943,
+        -0.004896318539977074
+      ],
+      "quat": [
+        0.655055820941925,
+        -0.003949593286961317,
+        0.008606241084635258,
+        -0.7555211782455444
+      ],
+      "rpy": [
+        -0.018180061131715775,
+        0.005307159386575222,
+        -1.7130502462387085
+      ],
+      "type": "imu_info"
+    },
+    {
+      "omega_body": [
+        -0.0013626085128635168,
+        0.0020431021694093943,
+        -0.004896318539977074
+      ],
+      "omega_world": [
+        0.0021309112198650837,
+        0.001097746891900897,
+        -0.004925350192934275
+      ],
+      "position": [
+        -0.019084148108959198,
+        -0.09910064190626144,
+        0.052752647548913956
+      ],
+      "time_stamp": 1796381669212859584,
+      "type": "odom_info",
+      "v_body": [
+        0.0009128004312515259,
+        0.0005149510107003152,
+        -0.01301548071205616
+      ],
+      "v_world": [
+        0.00015583440836053342,
+        -0.0008746021194383502,
+        -0.013027352280914783
+      ]
+    },
+    {
+      "leg_joint_info": {
+        "leg_abad_joint": [
+          0.17387190461158752,
+          -0.17445537447929382,
+          0.14907562732696533,
+          -0.17387190461158752
+        ],
+        "leg_abad_joint_torque": [
+          -0.004119873046875,
+          0.004119873046875,
+          0.004119873046875,
+          0.015106201171875
+        ],
+        "leg_abad_joint_vel": [
+          0.0109100341796875,
+          -0.0029754638671875,
+          0.0109100341796875,
+          -0.0069427490234375
+        ],
+        "leg_foot_joint": [
+          0.0,
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "leg_foot_joint_torque": [
+          0.0,
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "leg_foot_joint_vel": [
+          0.0,
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "leg_hip_joint": [
+          2.797816038131714,
+          2.9271364212036133,
+          2.9675722122192383,
+          2.9698610305786133
+        ],
+        "leg_hip_joint_torque": [
+          -0.000457763671875,
+          0.001373291015625,
+          -0.000457763671875,
+          0.002288818359375
+        ],
+        "leg_hip_joint_vel": [
+          -0.0089263916015625,
+          0.0089263916015625,
+          0.0148773193359375,
+          -0.0168609619140625
+        ],
+        "leg_knee_joint": [
+          -2.4027516841888428,
+          -2.609511375427246,
+          -2.695343494415283,
+          -2.631636619567871
+        ],
+        "leg_knee_joint_torque": [
+          -0.000457763671875,
+          0.003204345703125,
+          0.002288818359375,
+          -0.000457763671875
+        ],
+        "leg_knee_joint_vel": [
+          0.0128936767578125,
+          -0.0128936767578125,
+          -0.0109100341796875,
+          0.0029754638671875
+        ]
+      },
+      "type": "leg_joint_info"
+    },
+    {
+      "angle": -1.713083028793335,
+      "angle_speed": -0.0013233365025371313,
+      "bluetooth_mac": "02:00:00:00:00:01",
+      "dev_name": "XG01-000000",
+      "mac": "02:00:00:00:00:02",
+      "model": "XG",
+      "power": 73,
+      "shift_speed": 0.0006268977886065841,
+      "sn": "SERIAL-PLACEHOLDER\nno SN",
+      "speed": 0.0009185051894746721,
+      "ssid": "ROBOT_SSID",
+      "temp": 47.153,
+      "type": "dog_state"
+    },
+    {
+      "current_goal": {
+        "orientation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "current_pose": {
+        "orientation": [
+          -0.003926962614059448,
+          0.008571779355406761,
+          -0.7554541230201721,
+          0.6551337242126465
+        ],
+        "position": [
+          -0.01906653493642807,
+          -0.09909121692180634,
+          0.052749164402484894
+        ]
+      },
+      "estimated_time_remaining_to_current": 0.0,
+      "estimated_time_remaining_to_final": 0.0,
+      "function_id": 0,
+      "navigation_time": 0.0,
+      "remaining_distance_to_current": 0.0,
+      "remaining_distance_to_final": 0.0,
+      "state": 0,
+      "type": "navigation_state"
+    },
+    {
+      "detection": [],
+      "type": "target_detection"
+    },
+    {
+      "faults": [
+        {
+          "error_code": 8194,
+          "info": "logitech connect fail, reconnect",
+          "level": "warn",
+          "module": "app",
+          "submodule": "logitech_connect"
+        }
+      ],
+      "type": "fault_info"
+    },
+    {
+      "type": "version",
+      "version": {
+        "device_data_handler": "0.2.8",
+        "dog_task": "0.6.4",
+        "loc": "0.0.0",
+        "mc": "0.5.1-xg",
+        "motor": "0.0.0",
+        "nav": "0.6.5-r2",
+        "perception": "0.5.2",
+        "power_board": "1.0.2",
+        "spline_board": "1.0.4"
+      }
+    },
+    {
+      "info": [
+        {
+          "context_switch": 0,
+          "cpu_usage": 33,
+          "memory_usage": 184,
+          "name": "component_container_isolated"
+        },
+        {
+          "context_switch": 0,
+          "cpu_usage": 0,
+          "memory_usage": 0,
+          "name": "mc_ctrl"
+        },
+        {
+          "context_switch": 0,
+          "cpu_usage": 0,
+          "memory_usage": 0,
+          "name": "image_publisher_node"
+        },
+        {
+          "context_switch": 0,
+          "cpu_usage": 0,
+          "memory_usage": 0,
+          "name": "detection2d_node"
+        },
+        {
+          "context_switch": 0,
+          "cpu_usage": 0,
+          "memory_usage": 0,
+          "name": "component_container_isolated"
+        }
+      ],
+      "type": "resources"
+    },
+    {
+      "high": {
+        "x": 3.0,
+        "y": 1.0,
+        "yaw": 3.0
+      },
+      "level": "low",
+      "low": {
+        "x": 1.0,
+        "y": 0.5,
+        "yaw": 1.0
+      },
+      "mid": {
+        "x": 2.0,
+        "y": 0.800000011920929,
+        "yaw": 2.0
+      },
+      "type": "speed_set"
+    },
+    {
+      "battery": {
+        "current": -910,
+        "error": 527,
+        "power": 73,
+        "temp": 27000,
+        "volt": 47316
+      },
+      "motor": [
+        {
+          "current": 0,
+          "error": 1,
+          "position": "right_front_a",
+          "temp": 31,
+          "volt": 47
+        },
+        {
+          "current": 0,
+          "error": 1,
+          "position": "right_front_h",
+          "temp": 30,
+          "volt": 48
+        },
+        {
+          "current": 0,
+          "error": 1,
+          "position": "right_front_k",
+          "temp": 29,
+          "volt": 48
+        },
+        {
+          "current": 0,
+          "error": 0,
+          "position": "right_front_f",
+          "temp": 0,
+          "volt": 0
+        }
+      ],
+      "type": "dev_info"
+    },
+    {
+      "type": "heartbeat"
+    }
+  ]
+}

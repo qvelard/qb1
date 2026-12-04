@@ -36,7 +36,7 @@ class LinkProfile:
 PROFILES: dict[str, LinkProfile] = {
     "ethernet": LinkProfile(
         name="ethernet",
-        robot_ip="192.168.234.1",
+        robot_ip="192.168.168.168",  # static address of the robot's eth0; give the PC one in 192.168.168.0/24
         command_rate_hz=50.0,
         deadman_s=0.2,
         image_max_width=640,
@@ -49,7 +49,7 @@ PROFILES: dict[str, LinkProfile] = {
     ),
     "wifi": LinkProfile(
         name="wifi",
-        robot_ip=None,  # depends on whether the robot is an access point or a client: to be identified
+        robot_ip="192.168.234.1",  # the robot is the access point (ap0)
         command_rate_hz=20.0,
         deadman_s=0.5,
         image_max_width=320,

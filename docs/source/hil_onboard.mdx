@@ -54,8 +54,10 @@ These switch to `damping` in `stand` and `policy`:
 standing, and telemetry reports `deadman: true`. It walks again when commands come back. Dropping into
 damping on every Wi-Fi drop would make the robot sit down on each radio glitch.
 
-The command channel (`qb1.robots.quadruped.onboard`, JSON over UDP, port 43900) protects against a lossy
-link:
+The command channel (`qb1.robots.quadruped.onboard`) is JSON over UDP, on port 43910 by default. Port 43900
+is taken on the robot by the vendor motion controller (`mc_ctrl`); 43910 was free on 2026-12-04 (checked
+with `ss -uanp` over all sockets). `--server.port` on the robot and `--onboard.port` on the PC change it.
+The channel protects against a lossy link:
 
 - every command carries a session id and a sequence number; duplicates and out-of-order packets are dropped;
 - PC and robot clocks are not synchronised: the robot tracks the smallest `t_rx − t_pc` seen (clock offset
