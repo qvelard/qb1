@@ -2,13 +2,16 @@ import ctypes
 import json
 import math
 import socket
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from qb1.robots.quadruped import ClientConfig, Command, Quadruped, QuadrupedConfig, lowlevel, protocol
+from qb1.robots.quadruped.client import HighLevelClient, robot_software
 from qb1.robots.quadruped.mock_robot import MockRobot
 
 
@@ -158,3 +161,55 @@ def test_client_drives_mock_robot():
         kinds = {m["type"] for m in mock.received}
         assert {"heartbeat", "cmd", "remote"} <= kinds
         assert any(m.get("cmd") == Command.STAND_UP for m in mock.received)
+
+
+def test_client_reads_a_dev_robot_through_the_gateway_relay():
+    """On a QB1 dev robot the state reaches the PC only through the gateway's relay (UDP 8082 there)."""
+    robot_port, client_port, relay_port = _free_port(), _free_port(), _free_port()
+    with MockRobot(listen_port=robot_port, client_port=_free_port(), relay_port=relay_port) as mock:
+        cfg = ClientConfig(
+            robot_ip="127.0.0.1",
+            send_port=robot_port,
+            recv_port=client_port,
+            bind_ip="127.0.0.1",
+            relay_port=relay_port,
+        )
+        client = HighLevelClient(cfg)
+        client.start()
+        try:
+            assert client.wait_for_connection(timeout=2.0)
+            assert ("127.0.0.1", client_port) in mock.subscribers
+            assert client.state().battery_percent == 73
+        finally:
+            client.stop()
+
+        cfg.relay_port = None  # no subscription: nothing comes back from a dev robot
+        cfg.recv_port = _free_port()
+        client = HighLevelClient(cfg)
+        client.start()
+        try:
+            assert not client.wait_for_connection(timeout=0.5)
+        finally:
+            client.stop()
+
+
+def test_robot_software_reads_the_gateway_version():
+    class Gateway(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"version": "1.0.0-dev.3+abc1234", "profile": "dev"}).encode()
+            self.send_response(200 if self.path == "/version" else 404)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Gateway)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        got = robot_software("127.0.0.1", server.server_address[1])
+        assert got == {"version": "1.0.0-dev.3+abc1234", "profile": "dev"}
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert robot_software("127.0.0.1", server.server_address[1], timeout=0.2) is None

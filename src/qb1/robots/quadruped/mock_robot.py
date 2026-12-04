@@ -4,6 +4,10 @@ It reads the ``remote`` joystick in the firmware's slot order and signs, integra
 velocity kinematically and streams ``imu_info``, ``odom_info``, ``leg_joint_info``, ``feedback``,
 ``dog_state`` and ``speed_set`` back to the client, in the shapes the real robot sends (captured on
 2026-12-04).
+
+With ``relay_port`` it behaves like a QB1 dev robot: the state goes only to the addresses that sent a
+datagram to ``relay_port`` in the last :data:`RELAY_TTL_S` seconds, as the Stalium gateway's relay does,
+and nothing goes to ``client_port``.
 """
 
 from __future__ import annotations
@@ -19,6 +23,7 @@ from qb1.robots.quadruped.protocol import Command, wire_to_joystick
 # Joint angles (abad, hip, knee) per leg, not measured: only there to give leg_joint_info non-zero values.
 _LYING = (0.17, 1.2, -2.6)
 _STANDING = (0.0, 0.7, -1.4)
+RELAY_TTL_S = 3.0
 _SPEED_SET = {
     "low": {"x": 1.0, "y": 0.5, "yaw": 1.0},
     "mid": {"x": 2.0, "y": 0.8, "yaw": 2.0},
@@ -36,6 +41,7 @@ class MockRobot:
         max_lateral_speed: float = 0.5,
         max_yaw_rate: float = 1.5,
         rate_hz: float = 50.0,
+        relay_port: int | None = None,
     ) -> None:
         self.listen_port = listen_port
         self.client_port = client_port
@@ -53,6 +59,12 @@ class MockRobot:
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._sock.bind((host, listen_port))
         self._sock.settimeout(0.01)
+        self.subscribers: dict[tuple[str, int], float] = {}
+        self._relay: socket.socket | None = None
+        if relay_port is not None:
+            self._relay = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self._relay.bind((host, relay_port))
+            self._relay.setblocking(False)
         self._thread = threading.Thread(target=self._loop, daemon=True)
 
     def __enter__(self) -> MockRobot:
@@ -63,6 +75,20 @@ class MockRobot:
         self._stop.set()
         self._thread.join(timeout=1.0)
         self._sock.close()
+        if self._relay is not None:
+            self._relay.close()
+
+    def _destinations(self) -> list[tuple[str, int]]:
+        if self._relay is None:
+            return [self._client_addr] if self._client_addr is not None else []
+        while True:
+            try:
+                _, addr = self._relay.recvfrom(65536)
+            except BlockingIOError:
+                break
+            self.subscribers[addr[:2]] = time.monotonic()
+        now = time.monotonic()
+        return [a for a, seen in self.subscribers.items() if now - seen <= RELAY_TTL_S]
 
     def _handle(self, msg: dict, addr: tuple[str, int]) -> None:
         self.received.append(msg)
@@ -81,7 +107,8 @@ class MockRobot:
             self.cmd = (fwd * self.scale[0], lat * self.scale[2], yaw * self.scale[1])
 
     def _publish(self) -> None:
-        if self._client_addr is None:
+        destinations = self._destinations()
+        if not destinations:
             return
         vx, vy, wz = self.cmd
         c, s = math.cos(self.yaw), math.sin(self.yaw)
@@ -128,7 +155,8 @@ class MockRobot:
             {"type": "speed_set", "level": "low", **_SPEED_SET},
         ]
         for m in messages:
-            self._sock.sendto(json.dumps(m).encode(), self._client_addr)
+            for addr in destinations:
+                self._sock.sendto(json.dumps(m).encode(), addr)
 
     def _loop(self) -> None:
         last = time.monotonic()

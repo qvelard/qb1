@@ -38,6 +38,27 @@ Addresses measured on the robot on 2026-12-04:
 
 `--env.robot_ip` (or `--robot_ip` for `qb1-hil-check`) overrides the profile's address.
 
+## The robot's software: QB1 dev profile
+
+qb1 runs against a robot set up with the **QB1 dev profile** (the Stalium robot software, `qb1-onboard`,
+from its `dev` pre-release). A prod robot does not work: its firewall closes the ports qb1 uses and it
+does not relay the state.
+
+The reason is the state stream. The vendor's `dog_task` takes commands on UDP 8081 from anyone, but sends
+its state (port 8080) to one configured target only: the Stalium gateway, on the robot's loopback. On a dev
+robot the gateway relays that stream to the PCs that subscribe on UDP **8082**:
+
+- `HighLevelClient` subscribes by sending each heartbeat (every 0.5 s) to 8082 as well, from its receive
+  socket (`--client.relay_port`, 8082 by default; `None` turns it off);
+- the gateway forwards every `dog_task` datagram, unchanged, to each PC heard from in the last 3 s, at the
+  address and port it subscribed from (4 PCs at most);
+- `http://<robot>:8090/state-relay` lists the subscribed PCs.
+
+`qb1-hil-check` starts by reading `http://<robot>:8090/version` and prints the robot's release and profile.
+Anything other than `dev` is a NO-GO.
+
+While qb1 drives the robot, leave the handheld app idle: `dog_task` takes commands from both.
+
 ## 1. Check the link
 
 Robot powered, on a stand:
@@ -97,11 +118,9 @@ images respect the profile.
 
 ## Open points
 
-- **No state comes back to the PC on our robot.** The vendor's `dog_task` sends its state stream (port 8080)
-  only to its configured target, on the robot itself (loopback), where the Stalium gateway holds port 8080. A
-  PC that sends heartbeats to the robot's port 8081 is not added as a destination and receives nothing, so
-  `qb1-hil-check` reports "no state message within 5 s". Seen on 2026-12-04; not handled in qb1. Possible
-  ways out, none tried: point `dog_task`'s target at the PC, or relay port 8080 from the robot.
+- **The state relay has not run on the robot yet.** Without it, no state reaches the PC (seen on 2026-12-04:
+  "no state message within 5 s"). The relay was written for that and tested against the mock robot; a
+  first `qb1-hil-check` on a dev robot confirms it.
 - The joystick order and signs were measured on the robot while walking and are applied by
   `protocol.joystick_to_wire`. A `qb1-hil-check --command_test=true` run should still show the odometry moving
   forward, not sideways, before the floor test.
