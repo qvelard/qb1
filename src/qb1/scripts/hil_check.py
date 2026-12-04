@@ -4,7 +4,8 @@ Measures ICMP round trips (RTT percentiles, loss, jitter) and the arrival rate o
 lists state fields that never changed from their defaults (a hint that protocol keys are wrong), and prints
 GO / NO-GO against the link profile's thresholds. Optionally logs every raw payload.
 
-The robot must be powered and on a stand. Only ``--command_test=true`` moves it: 0.1 m/s forward for 1 s.
+The robot must be powered and on a stand, and run the QB1 dev profile: on a prod robot the state never
+reaches the PC. Only ``--command_test=true`` moves it: 0.1 m/s forward for 1 s.
 
 Examples:
     qb1-hil-check --link=ethernet
@@ -20,7 +21,7 @@ from pathlib import Path
 import draccus
 import numpy as np
 
-from qb1.robots.quadruped.client import ClientConfig, HighLevelClient
+from qb1.robots.quadruped.client import GATEWAY_PORT, ClientConfig, HighLevelClient, robot_software
 from qb1.robots.quadruped.link import LinkStats, assess, link_profile, ping, stream_stats
 from qb1.robots.quadruped.protocol import RobotState
 
@@ -36,6 +37,7 @@ class HilCheckConfig:
     raw_log: Path | None = None
     command_test: bool = False  # moves the robot: stand only
     output: Path | None = None
+    gateway_port: int = GATEWAY_PORT  # the Stalium gateway, for the robot's release and profile
 
 
 # Fields that cannot keep their default value on a powered robot: gravity shows in the accelerometer, the
@@ -64,18 +66,30 @@ def main(cfg: HilCheckConfig) -> None:
     cfg.client.robot_ip = robot_ip
     cfg.client.raw_log = cfg.raw_log
 
+    problems: list[str] = []
+    software = robot_software(robot_ip, cfg.gateway_port)
+    if software is None:
+        print(f"[0/3] robot software: no QB1 gateway at {robot_ip}:{cfg.gateway_port}")
+    else:
+        print(f"[0/3] robot software: QB1 {software.get('version')}, profile {software.get('profile')}")
+        if software.get("profile") != "dev":
+            problems.append(
+                f"the robot runs the {software.get('profile')} profile: qb1 needs a QB1 dev robot, "
+                "the only one that relays the state to a PC"
+            )
+
     print(f"[1/3] ping {robot_ip} ({cfg.ping_count} probes)")
     link: LinkStats | None = None
     try:
         link = ping(robot_ip, cfg.ping_count, cfg.ping_interval_s)
     except RuntimeError as e:
-        problems = [f"round trips not measured: {e}"]
+        problems.append(f"round trips not measured: {e}")
     else:
         print(
             f"      RTT p50 {link.rtt_p50_ms:.2f} / p95 {link.rtt_p95_ms:.2f} "
             f"/ p99 {link.rtt_p99_ms:.2f} ms, loss {100 * link.loss:.1f} %, jitter {link.jitter_ms:.2f} ms"
         )
-        problems = assess(link, profile)
+        problems += assess(link, profile)
 
     print(f"[2/3] listen to the state stream for {cfg.listen_s:.0f} s")
     arrivals: dict[str, list[float]] = defaultdict(list)
@@ -132,6 +146,7 @@ def main(cfg: HilCheckConfig) -> None:
         report = {
             "verdict": verdict,
             "problems": problems,
+            "robot_software": software,
             "link": asdict(link) if link else None,
             "streams": {k: asdict(v) for k, v in streams.items()},
         }

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import copy
+import json
 import logging
 import socket
 import threading
 import time
+import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +26,11 @@ class ClientConfig:
     send_port: int = 8081
     recv_port: int = 8080
     bind_ip: str = "0.0.0.0"
+    # The robot must run the QB1 dev profile. Its vendor controller sends the state only to the Stalium
+    # gateway on the robot itself; on a dev robot the gateway relays it to the PCs that subscribe on this
+    # port, and the client subscribes by sending every heartbeat there too, from its receive socket.
+    # None: no subscription (a robot that sends the state to the PC directly, or the mock robot).
+    relay_port: int | None = 8082
     role: str = "sdk"
     # Speeds reached at full joystick deflection. Calibrate on hardware for each speed level. The robot's
     # speed_set message reports x / y / yaw maxima of 1.0 / 0.5 / 1.0 (low), 2.0 / 0.8 / 2.0 (mid) and
@@ -34,6 +41,23 @@ class ClientConfig:
     # Append every received payload to this file (one JSON object per line, prefixed by the receive time),
     # to check the message keys against protocol.decode on hardware.
     raw_log: Path | None = None
+
+
+GATEWAY_PORT = 8090
+
+
+def robot_software(robot_ip: str, port: int = GATEWAY_PORT, timeout: float = 1.0) -> dict | None:
+    """The robot's QB1 release and profile, from its Stalium gateway (``GET /version``).
+
+    ``{"version": "1.0.0-dev.12+abc1234", "profile": "dev", ...}``, or None when no gateway answers
+    (not a QB1 robot, or one that predates the profiles).
+    """
+    try:
+        with urllib.request.urlopen(f"http://{robot_ip}:{port}/version", timeout=timeout) as r:
+            data = json.loads(r.read())
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 class HighLevelClient:
@@ -146,9 +170,12 @@ class HighLevelClient:
 
     def _heartbeat_loop(self) -> None:
         beat = protocol.heartbeat(self.config.role)
+        relay = self.config.relay_port
         while not self._stop.is_set():
             try:
                 self._send(beat)
+                if relay is not None and self._sock is not None:
+                    self._sock.sendto(beat, (self.config.robot_ip, relay))  # renews the subscription
             except OSError as exc:
                 logger.warning("heartbeat failed: %s", exc)
             self._stop.wait(protocol.HEARTBEAT_PERIOD_S)

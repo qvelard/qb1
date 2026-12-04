@@ -60,9 +60,10 @@ Checked on 2026-12-04 against one sample of each message the robot sends on port
 Still open:
 
 - [ ] The leg order of `leg_joint_info`.
-- [ ] **No state reaches a PC on our robot.** `dog_task` sends the 8080 stream only to its configured target
-  on the robot itself (loopback), where the Stalium gateway holds the port. A PC sending heartbeats to port
-  8081 gets nothing back. See [the HIL open points](hil).
+- [ ] **The state relay, on the robot.** `dog_task` sends the 8080 stream only to the Stalium gateway on the
+  robot's loopback. The robot must run the QB1 dev profile, whose gateway relays the stream to the PC
+  (see [the robot's software](hil#the-robots-software-qb1-dev-profile)). Written and tested against the
+  mock robot, not yet run on the robot.
 
 ## Dynamics
 
