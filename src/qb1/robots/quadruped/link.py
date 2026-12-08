@@ -139,6 +139,26 @@ class StreamStats:
     max_gap_ms: float
 
 
+# The state the controller runs on, sent at ~200 Hz: a gap longer than the deadman here is a real problem.
+# The other messages (dev_info, fault_info, version, resources, speed_set...) are periodic reports at ~2 Hz
+# by design, so the deadman does not apply to them.
+CONTROL_STREAMS = ("feedback", "imu_info", "leg_joint_info", "odom_info")
+
+
+def stream_problems(streams: dict[str, StreamStats], profile: LinkProfile) -> list[str]:
+    """Reasons for NO-GO from the arrival statistics of each message type; empty means GO."""
+    problems = []
+    for kind in CONTROL_STREAMS:
+        s = streams.get(kind)
+        if s is None or s.count < 2:
+            problems.append(f"{kind}: not received")
+        elif s.max_gap_ms > 1e3 * profile.deadman_s:
+            problems.append(f"{kind}: gap {s.max_gap_ms:.0f} ms > deadman {1e3 * profile.deadman_s:.0f} ms")
+    if "<unparsed>" in streams:
+        problems.append("unparsed payloads: check protocol.decode against the raw log")
+    return problems
+
+
 def stream_stats(arrivals_s: list[float]) -> StreamStats:
     t = np.asarray(arrivals_s, dtype=float)
     if t.size < 2:

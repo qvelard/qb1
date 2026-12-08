@@ -18,7 +18,15 @@ from net_emulator import LossyRelay
 from qb1.envs.nav_env import NavAction, Twist
 from qb1.envs.real_nav_env import RealNavEnv, RealNavEnvConfig, clip_twist
 from qb1.robots.quadruped import ClientConfig
-from qb1.robots.quadruped.link import PROFILES, assess, link_stats, parse_ping, stream_stats
+from qb1.robots.quadruped.link import (
+    CONTROL_STREAMS,
+    PROFILES,
+    assess,
+    link_stats,
+    parse_ping,
+    stream_problems,
+    stream_stats,
+)
 from qb1.robots.quadruped.mock_robot import MockRobot
 
 PING_OUTPUT = """PING 192.168.234.1 (192.168.234.1) 56(84) bytes of data.
@@ -56,6 +64,22 @@ def test_stream_stats() -> None:
     s = stream_stats([0.0, 0.02, 0.04, 0.10])
     assert s.count == 4 and s.rate_hz == pytest.approx(30.0)
     assert s.max_gap_ms == pytest.approx(60.0)
+
+
+def test_stream_problems_deadman_on_control_streams_only() -> None:
+    eth = PROFILES["ethernet"]
+    fast = stream_stats([i * 0.005 for i in range(400)])  # 200 Hz
+    slow = stream_stats([i * 0.5 for i in range(5)])  # 2 Hz: a report, not control state
+    streams = {kind: fast for kind in CONTROL_STREAMS} | {"version": slow, "fault_info": slow}
+    assert stream_problems(streams, eth) == []
+    gappy = stream_stats([0.0, 0.005, 0.5])
+    problems = stream_problems({**streams, "imu_info": gappy}, eth)
+    assert problems == ["imu_info: gap 495 ms > deadman 200 ms"]
+    del streams["odom_info"]
+    assert stream_problems({**streams, "<unparsed>": fast}, eth) == [
+        "odom_info: not received",
+        "unparsed payloads: check protocol.decode against the raw log",
+    ]
 
 
 def test_profiles_and_clip() -> None:

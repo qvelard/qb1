@@ -22,7 +22,7 @@ import draccus
 import numpy as np
 
 from qb1.robots.quadruped.client import GATEWAY_PORT, ClientConfig, HighLevelClient, robot_software
-from qb1.robots.quadruped.link import LinkStats, assess, link_profile, ping, stream_stats
+from qb1.robots.quadruped.link import LinkStats, assess, link_profile, ping, stream_problems, stream_stats
 from qb1.robots.quadruped.protocol import RobotState
 
 
@@ -106,12 +106,7 @@ def main(cfg: HilCheckConfig) -> None:
                 f"      {kind:>16}: {s.rate_hz:6.1f} Hz, interval p95 {s.interval_p95_ms:6.1f} ms, "
                 f"max gap {s.max_gap_ms:6.1f} ms"
             )
-            if kind != "<unparsed>" and s.max_gap_ms > 1e3 * profile.deadman_s:
-                problems.append(
-                    f"{kind}: gap {s.max_gap_ms:.0f} ms > deadman {1e3 * profile.deadman_s:.0f} ms"
-                )
-        if "<unparsed>" in streams:
-            problems.append("unparsed payloads: check protocol.decode against the raw log")
+        problems += stream_problems(streams, profile)
         unchanged = _unchanged_fields(client.state())
         if unchanged:
             print(f"      never reported: {', '.join(unchanged)} (check the message keys in protocol.py)")
