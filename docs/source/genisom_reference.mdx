@@ -1,0 +1,61 @@
+# Genisom reference stack
+
+`qb1` is an independent, simulation-first reimplementation. The physical robots it mirrors —
+a small quadruped in **point-foot (12 joints)** and **wheel-leg (16 joints)** variants — are
+closest to the **ZsiBot / Genisom-AI** family (`genisom_l1`, `genisom_l1_w`). This page collects
+the open-source resources for that family and how they line up with `qb1`, as a study and
+cross-check reference. **No code from these projects is vendored into `qb1`**; the unlicensed
+ones are linked for study only.
+
+## Resources
+
+| Project | Licence | What it provides | Closest `qb1` counterpart |
+|---|---|---|---|
+| [zsibot/genisom_model](https://github.com/zsibot/genisom_model) | BSD-3-Clause | URDF for `genisom_l1` (12 DoF), `genisom_l1_w` (wheel-leg), `l2`, `m1` | parametric MJCF/URDF generator (`qb1` robot model) |
+| [zsibot/genisom_L1_sdk](https://github.com/zsibot/genisom_L1_sdk) | MIT | on-robot SDK, message/command interface | `ros2/qb1_bridge`, deployment path |
+| [zsibot/genisom_robot_sdk](https://github.com/zsibot/genisom_robot_sdk) | unlicensed (study only) | robot-side message types / connectors | same |
+| [zsibot/genisom_docs](https://github.com/zsibot/genisom_docs) | — | device operation, hardware interfaces, SDK quickstarts | `docs/` |
+| [aimer0222/himloco_lab_zsibot](https://github.com/aimer0222/himloco_lab_zsibot) | unlicensed (study only) | Isaac Lab **HIM** locomotion RL for the ZSL1, MuJoCo sim2sim + sim2real | `isaaclab/`, `qb1.locomotion` |
+| [YiAngLei/zsibot_trot_training](https://github.com/YiAngLei/zsibot_trot_training) | unlicensed (study only) | RL trot training for the same robot | locomotion training |
+| [zsibot/genisom_roamerx_open](https://github.com/zsibot/genisom_roamerx_open) | — | navigation stack (SLAM, planning) | `ros2/qb1_bridge` (Nav2) |
+| [MIT Cheetah-Software](https://github.com/mit-biomimetics/Cheetah-Software) | MIT | classic convex-MPC + finite-state-machine controller | model-based baseline |
+
+## How the RL design lines up
+
+The community pipelines for this robot use a **Hybrid Internal Model (HIM)** actor-critic: a
+small **state estimator** network infers the base state (notably the linear velocity the robot
+cannot measure on hardware) and feeds an **actor** MLP that outputs joint targets. That is the
+same split `qb1` makes — the base linear velocity is critic-only and estimated, not observed
+(see [Locomotion](./locomotion)).
+
+The policy observation is the standard legged-gym set, identical in order to `qb1`'s
+`LocomotionSpec`:
+
+| Term | Size (point-foot) |
+|---|---|
+| base angular velocity | 3 |
+| projected gravity | 3 |
+| velocity command `vx, vy, wz` | 3 |
+| joint positions − default pose | 12 |
+| joint velocities | 12 |
+| previous action | 12 |
+
+Actions are **position offsets from the default pose**, tracked by a per-joint PD controller
+(wheel joints use velocity targets on the wheel-leg variant) — matching `qb1`'s action contract.
+Typical actor hidden sizes in the reference pipelines are `[512, 256, 128]`.
+
+## Using these with `qb1`
+
+- **Robot model**: `genisom_model` (BSD-3) is a permissively-licensed URDF source for the L1 /
+  L1-W geometry, useful to validate `qb1`'s generated model against the real hardware. Attribute
+  it in [THIRD_PARTY_NOTICES.md](https://github.com/qvelard/qb1/blob/main/THIRD_PARTY_NOTICES.md)
+  if any of it is ever imported.
+- **Deployment**: `genisom_L1_sdk` (MIT) documents the on-robot command/state interface the
+  `qb1_bridge` must speak to for sim-to-real on this hardware.
+- **RL approach**: the HIM pipelines are a working reference for estimator + actor training and
+  MuJoCo sim2sim / sim2real on this exact robot; study them for reward and domain-randomisation
+  choices, but do not copy unlicensed code.
+
+> ⚠️ **Safety**: deploying learned policies on a legged robot is dangerous. Read
+> [SAFETY.md](https://github.com/qvelard/qb1/blob/main/SAFETY.md) first. `qb1` stays
+> simulation-first by default.
