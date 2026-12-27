@@ -1,6 +1,6 @@
 # Third-party notices
 
-qb1 is released under the Apache License 2.0 (see `LICENSE`). Parts of it are adapted from the projects
+qb1 is released under the qb1 License 1.0 (see `LICENSE`). Parts of it are adapted from the projects
 below, whose licences require the following notices.
 
 ## UniGoal

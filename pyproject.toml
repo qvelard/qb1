@@ -7,11 +7,11 @@ name = "qb1"
 version = "0.1.0"
 description = "Research stack for a 12/16-DoF quadruped: locomotion learning, vision-language navigation and latent world models."
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = { text = "LicenseRef-qb1-1.0" }
 requires-python = ">=3.10"
 classifiers = [
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: Apache Software License",
+    "License :: Other/Proprietary License",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [

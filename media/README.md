@@ -13,7 +13,7 @@ Static assets (images, diagrams, GIFs) used by the `qb1` documentation: `README.
   link to it.
 - **Theme:** assets should stay legible on both light and dark GitHub themes.
 - **Licensing:** only commit assets you may distribute under the repository licence. The Stalium AI logo
-  is a trademark of Stalium AI and is not covered by the Apache-2.0 licence of the code.
+  is a trademark of Stalium AI and is not covered by the licence of the code.
 
 ## Referencing from docs
 

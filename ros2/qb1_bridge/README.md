@@ -30,6 +30,6 @@ observation sources in `config/nav2_params.yaml`). Tested-in-the-field options:
   (MIT) for lidar(-inertial) odometry; set `publish_odom_tf: false` when they publish `odom -> base_link`;
 - [slam_toolbox](https://github.com/SteveMacenski/slam_toolbox) or a 3D map with a relocaliser for `map -> odom`.
 
-Run them as separate packages: keeping GPL code out of this repository keeps its Apache-2.0 licence intact.
+Run them as separate packages: keeping GPL code out of this repository keeps its licence intact.
 
 `config/nav2_params.yaml` is derived from Nav2's default parameters; the header lists the changes.

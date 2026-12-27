@@ -16,6 +16,6 @@ setup(
     ],
     install_requires=["setuptools"],
     zip_safe=True,
-    license="Apache-2.0",
+    license="LicenseRef-qb1-1.0",
     entry_points={"console_scripts": [f"bridge = {package_name}.bridge_node:main"]},
 )
