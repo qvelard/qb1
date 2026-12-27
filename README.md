@@ -5,7 +5,7 @@
 # qb1
 
 [![CI](https://github.com/qvelard/qb1/actions/workflows/ci.yml/badge.svg)](https://github.com/qvelard/qb1/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-qb1%20License%201.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-%E2%89%A53.10-blue.svg)](pyproject.toml)
 [![Status](https://img.shields.io/badge/status-pre--alpha-orange.svg)](pyproject.toml)
 [![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hub-stalium-yellow.svg)](https://huggingface.co/stalium)
@@ -280,6 +280,9 @@ Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDU
 
 ## License
 
-Apache-2.0: see [LICENSE](LICENSE). `qb1` is developed by Stalium AI. It is not affiliated with or
+[qb1 License 1.0](LICENSE): the terms of Apache-2.0 ([LICENSE-APACHE](LICENSE-APACHE)), free for
+individuals, research, teaching and companies up to EUR 1M of yearly revenue. Companies above that
+threshold need a commercial licence from Stalium AI. Versions published before this licence stay under
+Apache-2.0. `qb1` is developed by Stalium AI. It is not affiliated with or
 endorsed by Hugging Face. Adapted third-party code is listed in
 [docs/source/third_party.mdx](docs/source/third_party.mdx).

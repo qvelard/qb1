@@ -1,17 +1,75 @@
-                                 Apache License
-                           Version 2.0, January 2004
-                        http://www.apache.org/licenses/
+qb1 License
+Version 1.0, December 2026
 
-   Copyright 2026 The qb1 Authors
+Copyright 2026 Stalium AI and the qb1 Authors
 
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
+This license is not the Apache License and is not an open-source license as
+defined by the Open Source Initiative. It grants the rights of the Apache
+License, Version 2.0, subject to the Revenue Condition below.
 
-       http://www.apache.org/licenses/LICENSE-2.0
+1. Grant
 
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
+   Subject to the Revenue Condition in section 2, the Software is licensed to
+   You under the terms of the Apache License, Version 2.0 (the "Apache
+   License"), whose full text is in the file LICENSE-APACHE and at
+   http://www.apache.org/licenses/LICENSE-2.0.
+
+   "Software" means the contents of this repository and any Derivative Works
+   of it, as "Derivative Works" is defined in the Apache License. "You" has
+   the meaning given in the Apache License. "Licensor" means Stalium AI.
+
+2. Revenue Condition
+
+   a. You are not authorized to exercise any right under this license if the
+      Total Revenue of Your Company exceeded EUR 1,000,000 (one million
+      euros, or its equivalent in another currency) in its most recently
+      completed fiscal year, unless Your Company holds a commercial license
+      from the Licensor (section 3).
+
+   b. "Your Company" means the for-profit legal entity that You are, or on
+      whose behalf You use the Software (including Your employer when You use
+      the Software in the course of Your work), together with every entity
+      that controls it, is controlled by it, or is under common control with
+      it. "Control" means ownership of more than fifty percent (50%) of the
+      voting rights, or the power to direct the management of the entity.
+
+   c. "Total Revenue" means the global consolidated gross revenue of Your
+      Company from all sources, whether or not related to the Software.
+
+   d. This condition does not apply to natural persons using the Software on
+      their own behalf, nor to non-profit organizations, public research
+      institutions and educational institutions using the Software for
+      research or teaching.
+
+   e. This condition applies to the Software in every form, whether You
+      received it from the Licensor or from a third party. If You distribute
+      the Software, You must do so under this license, include a copy of
+      this file and of LICENSE-APACHE, and You may not grant rights that this
+      license does not grant.
+
+   f. If the Total Revenue of Your Company comes to exceed the threshold, You
+      have ninety (90) days from the end of the fiscal year concerned to
+      obtain a commercial license or to stop using the Software.
+
+3. Commercial license
+
+   A commercial license may be requested from the Licensor at
+   contact@stalium.ai. The Licensor may grant it or not, on terms it
+   sets.
+
+4. Third-party code
+
+   Parts of the Software are adapted from third-party projects listed in
+   THIRD_PARTY_NOTICES.md. Those parts remain available under their original
+   licenses; this license applies to the Software as a whole.
+
+5. Earlier versions
+
+   Versions of the Software published by the Licensor under the Apache
+   License, Version 2.0 alone remain available under that license. This
+   license applies to every version published with this file.
+
+6. No warranty
+
+   The disclaimer of warranty and the limitation of liability of the Apache
+   License (its sections 7 and 8) apply to this license in full.

@@ -9,4 +9,4 @@
   `qpos`.
 - Checkpoints are state dicts plus plain-data configs. Do not pickle modules.
 - Code adapted from another project must keep its notice in `THIRD_PARTY_NOTICES.md` and be
-  licence-compatible with Apache-2.0.
+  licence-compatible with the qb1 License (MIT, BSD, Apache-2.0; no copyleft).
